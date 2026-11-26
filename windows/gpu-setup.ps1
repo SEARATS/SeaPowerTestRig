@@ -23,7 +23,8 @@ if (-not $DriverOnly) {
     # each value as a part of what the card offers, so the same share works on any card
     $p = @{}
     foreach ($k in 'VRAM', 'Encode', 'Decode', 'Compute') {
-        $max = [long]$host_gpu."MaxPartition$k"
+        # cards report 0..1000000000 per value, but some say "no limit" (UInt64 max, seen for Encode on an RTX 4070 Ti SUPER)
+        $max = [math]::Min([double]$host_gpu."MaxPartition$k", 1000000000)
         $p["MaxPartition$k"] = [long]($max * $Share)
         $p["OptimalPartition$k"] = [long]($max * $Share)
         $p["MinPartition$k"] = [long]($max * $Share * 0.8)

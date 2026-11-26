@@ -47,6 +47,7 @@ if ($Dev) {
     }
 }
 # a fresh Windows blocks every script; testers run the rig's helper scripts inside the VM too
-Set-ExecutionPolicy RemoteSigned -Scope LocalMachine -Force
+# It sets the policy, then throws "overridden by a more specific scope" because this script itself runs with Bypass
+try { Set-ExecutionPolicy RemoteSigned -Scope LocalMachine -Force } catch [System.Security.SecurityException] { }
 Remove-Item $dl -Recurse -Force -ErrorAction SilentlyContinue
 "{0,-14} {1}" -f 'steam.exe', (Test-Path 'C:\Program Files (x86)\Steam\steam.exe')

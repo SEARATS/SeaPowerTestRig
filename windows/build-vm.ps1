@@ -8,13 +8,21 @@ param(
     [string]$Name = 'RatsTestRig',
     [string]$Root = (Join-Path $HOME 'RatsTestRig'),
     [int]$Cores = 6,
-    [long]$Memory = 12GB,
-    [long]$Disk = 150GB,
+    # strings: "-File" hands "10GB" over as text, which a [long] parameter refuses
+    [string]$Memory = '12GB',
+    [string]$Disk = '150GB',
     [string]$Switch = 'Default Switch',
     # off by default: the VM reaches the internet only, not your home network or this PC
     [switch]$AllowLan
 )
 $ErrorActionPreference = 'Stop'
+function ConvertTo-Bytes([string]$size) {
+    if ($size -notmatch '^\s*(\d+)\s*(GB|MB)?\s*$') { throw "size not understood: $size (write it like 12GB)" }
+    $n = [long]$Matches[1]
+    if ($Matches[2] -eq 'MB') { $n * 1MB } elseif ($Matches[2] -eq 'GB') { $n * 1GB } else { $n }
+}
+# new names: the [string] parameters would turn the numbers back into text
+$memBytes = ConvertTo-Bytes $Memory; $diskBytes = ConvertTo-Bytes $Disk
 if (-not (Get-Command New-VM -ErrorAction SilentlyContinue)) {
     throw "Hyper-V is not on. In an admin PowerShell: Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All, then restart."
 }
@@ -65,7 +73,7 @@ public static class IsoWriter {
 Remove-Item $stage -Recurse -Force
 
 $vhd = Join-Path $vmDir "$Name.vhdx"
-New-VM -Name $Name -Generation 2 -MemoryStartupBytes $Memory -Path $Root -NewVHDPath $vhd -NewVHDSizeBytes $Disk -SwitchName $Switch | Out-Null
+New-VM -Name $Name -Generation 2 -MemoryStartupBytes $memBytes -Path $Root -NewVHDPath $vhd -NewVHDSizeBytes $diskBytes -SwitchName $Switch | Out-Null
 # Checkpoints off: GPU sharing does not allow them; clean-copy.ps1 keeps a clean disk instead
 Set-VM -Name $Name -ProcessorCount $Cores -StaticMemory -AutomaticCheckpointsEnabled $false -CheckpointType Disabled `
     -AutomaticStartAction Nothing -AutomaticStopAction ShutDown -Notes 'R.A.T.S. Test Rig: Sea Power test VM. Keep no secrets in it.'
