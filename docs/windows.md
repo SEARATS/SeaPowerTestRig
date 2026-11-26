@@ -37,6 +37,7 @@ All from PowerShell in the rig folder. Every script takes `-Name` (default `Rats
 | Start / stop the VM | `Start-VM RatsTestRig` / `Stop-VM RatsTestRig` (it holds its RAM while it runs) |
 | See its screen | `windows\open-vm.ps1` |
 | Run a command in it from your PC | `windows\vm-run.ps1 -Command "..."` |
+| The same on its desktop (Steam, the game) | `windows\vm-desktop.ps1 -Command "..."` |
 | Back to the clean state | `windows\clean-copy.ps1 -Yes` (after other authors' mods, or when something looks wrong) |
 | A new clean state (game update) | update in the VM, shut down, `windows\clean-copy.ps1 -Save -Yes` |
 | Let it reach your home network | `build-vm.ps1 -AllowLan`, or remove the rules: `Get-VMNetworkAdapterExtendedAcl -VMName RatsTestRig \| Remove-VMNetworkAdapterExtendedAcl` |
@@ -45,8 +46,9 @@ All from PowerShell in the rig folder. Every script takes `-Name` (default `Rats
 
 ## Steam account in the VM
 
-- Your own account works; then you cannot play Sea Power on your PC while the VM plays it.
-- A second account in your [Steam Family](https://store.steampowered.com/families) can share your copy: same limit, one player at a time, but your main login stays out of the VM.
+- **Best: a second account in your [Steam Family](https://store.steampowered.com/families)**: it shares your copy, your main login stays out of the VM, and your PC's Steam stays signed in.
+- Your main account in the VM signs your PC's Steam out, and the other way round ("This account logged in on another computer"); downloads in the VM stop each time.
+- Either way, one copy plays on one machine at a time: not on your PC while the VM plays Sea Power.
 
 ## When it goes wrong
 
