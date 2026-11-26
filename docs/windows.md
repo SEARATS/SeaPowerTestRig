@@ -28,6 +28,8 @@ All from PowerShell in the rig folder. Every script takes `-Name` (default `Rats
    - if a sign-in box for an "enhanced session" shows, close it: the basic view shows the desktop.
    - in the VM: start Steam, sign in, install Sea Power, subscribe to [R.A.T.S. Keel](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459).
    - run `KeelSetup.exe` from Keel's Workshop folder (Keel's [install steps](https://github.com/struckl/SeaPowerKeel/blob/main/docs/install.md)).
+   - in the game: resolution to 1920x1080 in Options (the first start comes up at 1024x768), Mod Manager > tick Keel (and every mod you test) > Accept > Restart.
+   - new subscriptions must be ticked in the Mod Manager: a line written into `usersettings.ini` by hand is not enough.
 6. **Clean copy**: shut the VM down and run `windows\clean-copy.ps1 -Save -Yes`.
 
 ## Day to day
@@ -58,6 +60,7 @@ All from PowerShell in the rig folder. Every script takes `-Name` (default `Rats
 | Access denied on any Hyper-V command | your user is not in "Hyper-V Administrators" yet (sign out and in after adding), or use an admin window |
 | VM sits at "Press any key to boot from CD" | open it (`open-vm.ps1`) and press a key; then wait as normal |
 | Game shows a black or blank window | `gpu-setup.ps1 -DriverOnly`; check the card in the VM: `vm-run.ps1 -Command "Get-CimInstance Win32_VideoController \| Select Name, Status"` |
+| "GPU readback failed" message box | seen at 1024x768 while the Encyclopedia loaded; at 1920x1080 a mission ran fine |
 | Game crashes on mission load ("code 43") | the share is too small: `gpu-setup.ps1 -Share 0.3` |
 | PC freezes when the VM starts | the share is too big: `gpu-setup.ps1 -Share 0.25` or lower |
 | `gpu-setup.ps1`: "no graphics card Hyper-V can share" | the card or driver has no GPU-P; the VM still runs, without 3D: not usable for the game |
