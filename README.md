@@ -28,17 +28,13 @@ The same Sea Power test setup on every tester's PC: a Windows VM built by script
 | Windows | [docs/windows.md](docs/windows.md): about 1 hour, most of it waiting |
 | Linux | [docs/linux.md](docs/linux.md): about 5 minutes |
 
-Short Windows version (PowerShell in this folder, your user in "Hyper-V Administrators"):
+Short Windows version: one command in this folder; it checks Hyper-V and your rights first and says what to fix:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File windows\build-vm.ps1 -Iso C:\path\to\Win11.iso
-powershell -ExecutionPolicy Bypass -File windows\wait-ready.ps1 -Minutes 60
-powershell -ExecutionPolicy Bypass -File windows\gpu-setup.ps1
-powershell -ExecutionPolicy Bypass -File windows\install-guest.ps1
-powershell -ExecutionPolicy Bypass -File windows\open-vm.ps1
+powershell -ExecutionPolicy Bypass -File windows\setup.ps1 -Iso C:\path\to\Win11.iso
 ```
 
-Short Linux version:
+Short Linux version (Steam closed, so the script can set the launch option):
 
 ```bash
 ./linux/rig.sh status

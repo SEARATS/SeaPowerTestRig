@@ -107,7 +107,6 @@ cmd_install() {
     cp -f "$KEEL/copy-to-BepInEx-plugins/SeaPowerKeel.Stub.dll" "$GAME/BepInEx/plugins/"
     say "Keel starter" "copied"
     echo
-    launch_option_set || echo "Last step by hand: Steam > Sea Power > Properties > Launch Options: $LAUNCH_OPTION"
     echo "Then start the game, switch R.A.T.S. Keel on in Mods, restart once. Ctrl+Shift+K shows Keel's report."
 }
 
@@ -127,12 +126,27 @@ cmd_restore() {
         mv "$GAME/BepInEx" "$aside"
         say "BepInEx" "moved to $(basename "$aside")"
     fi
-    echo "Remove the launch option in Steam if no other mod needs it."
+}
+
+# Steam rewrites localconfig.vdf when it closes, so the option can only be written while Steam is not running
+steam_running() { pgrep -x steam >/dev/null || pgrep -f steamwebhelper >/dev/null; }
+
+set_launch_option() {
+    local mode="$1"
+    if steam_running; then
+        echo "Steam is running: close it (Steam > Exit), then run this again, or set it by hand:"
+        echo "  Steam > Sea Power > Properties > Launch Options: $LAUNCH_OPTION"
+        return 1
+    fi
+    command -v python3 >/dev/null || die "python3 is needed to write Steam's settings"
+    # shellcheck disable=SC2046
+    python3 -I "$(dirname "$(readlink -f "$0")")/launch_option.py" "$mode" $(steam_roots)
 }
 
 case "${1:-status}" in
     status)  cmd_status ;;
-    install) cmd_install ;;
-    restore) cmd_restore ;;
-    *) die "usage: $0 status|install|restore" ;;
+    install) cmd_install; echo; set_launch_option set || true ;;
+    restore) cmd_restore; set_launch_option unset || true ;;
+    launch-option) set_launch_option set ;;
+    *) die "usage: $0 status|install|restore|launch-option" ;;
 esac

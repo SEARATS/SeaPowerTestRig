@@ -13,18 +13,18 @@ Sea Power is a Windows game; on Linux it runs through Steam's Proton. `linux/rig
 
 1. `chmod +x linux/rig.sh`
 2. `./linux/rig.sh status`: finds the game and Keel in every Steam library.
-3. `./linux/rig.sh install`:
+3. Close Steam (Steam > Exit), then `./linux/rig.sh install`:
    - downloads BepInEx 5.4.23.2 from its GitHub release and checks it against the same pinned hash as KeelSetup.exe;
-   - copies Keel's starter file into `BepInEx/plugins`.
-4. Steam > Sea Power > Properties > Launch Options: `WINEDLLOVERRIDES="winhttp=n,b" %command%`
-   - without it Proton never loads BepInEx; Steam keeps this setting itself, the script cannot set it while Steam runs.
-5. Start the game, restart once (Keel puts its takeover in place at the first start).
-6. Ctrl+Shift+K shows Keel's report; `./linux/rig.sh status` counts error lines in the log.
+   - copies Keel's starter file into `BepInEx/plugins`;
+   - sets Sea Power's launch option `WINEDLLOVERRIDES="winhttp=n,b" %command%` (without it Proton never loads BepInEx).
+   - Steam still running: it says so; set the option by hand (Steam > Sea Power > Properties > Launch Options) or close Steam and run `./linux/rig.sh launch-option`.
+   - Steam's settings file is saved first as `localconfig.vdf.rig-bak`.
+4. Start Steam and the game, restart once (Keel puts its takeover in place at the first start).
+5. Ctrl+Shift+K shows Keel's report; `./linux/rig.sh status` counts error lines in the log.
 
 ## Undo
 
-- `./linux/rig.sh restore`: Keel's files out, BepInEx moved aside to `BepInEx.rig-off-<date>` (not deleted), the files the zip added next to the game removed.
-- Remove the launch option in Steam.
+- Steam closed, `./linux/rig.sh restore`: Keel's files out, BepInEx moved aside to `BepInEx.rig-off-<date>` (not deleted), the files the zip added next to the game removed, the launch option taken out.
 
 ## Keeping tests apart from your own game
 
@@ -37,5 +37,5 @@ A VM with a real graphics card on Linux needs a second card passed through (VFIO
 
 ## Known
 
-- Keel's Mods menu *Restart* starts the game without the launch option on Linux: start it from Steam instead ([Keel issue 4](https://github.com/struckl/SeaPowerKeel/issues/4)).
+- Keel's Mods menu *Restart* starts the game without the launch option on Linux: start it from Steam instead ([Keel issue 4](https://github.com/SEARATS/RatsSeaPowerKeel/issues/4)).
 - One player ran Keel this way on 2026-11-10; this script has been checked offline, a tester run on Linux is still open.
