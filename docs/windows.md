@@ -26,7 +26,7 @@ All from PowerShell in the rig folder. Every script takes `-Name` (default `Rats
 4. **Steam**: `windows\install-guest.ps1` (`-Dev` adds git, Python, .NET 8 for building mods inside).
 5. **Open the VM**: `windows\open-vm.ps1`
    - if a sign-in box for an "enhanced session" shows, close it: the basic view shows the desktop.
-   - in the VM: start Steam, sign in, install Sea Power, subscribe to [R.A.T.S. Keel](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459).
+   - in the VM: start Steam, sign in, install Sea Power, subscribe to [Keel](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459).
    - run `KeelSetup.exe` from Keel's Workshop folder (Keel's [install steps](https://github.com/struckl/SeaPowerKeel/blob/main/docs/install.md)).
    - in the game: resolution to 1920x1080 in Options (the first start comes up at 1024x768), Mod Manager > tick Keel (and every mod you test) > Accept > Restart.
    - new subscriptions must be ticked in the Mod Manager: a line written into `usersettings.ini` by hand is not enough.

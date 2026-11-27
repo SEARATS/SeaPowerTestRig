@@ -6,7 +6,7 @@ The same checks on every PC, written down the same way, so results from differen
 
 - Game on the current main version (Steam, public branch); the version is in the main menu's bottom corner.
 - Windows rig: start from the clean copy (`windows\clean-copy.ps1 -Yes`) when the last test used other authors' mods.
-- Only the mods the test is about switched on in Mods, plus R.A.T.S. Keel (and R.A.T.S. Rigging for R.A.T.S. code mods).
+- Only the mods the test is about switched on in Mods, plus Keel (and R.A.T.S. Rigging for R.A.T.S. code mods).
 
 ## The checks
 

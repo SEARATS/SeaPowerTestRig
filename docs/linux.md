@@ -1,12 +1,12 @@
 # R.A.T.S. Test Rig on Linux
 
-Sea Power is a Windows game; on Linux it runs through Steam's Proton. `linux/rig.sh` adds BepInEx and R.A.T.S. Keel to it and takes them out again.
+Sea Power is a Windows game; on Linux it runs through Steam's Proton. `linux/rig.sh` adds BepInEx and Keel to it and takes them out again.
 
 ## Before you start
 
 - Steam (native or Flatpak) with Sea Power installed; Proton picked in Steam if Sea Power does not start by itself.
 - Start the game once without mods, so you know it runs.
-- Subscribe to [R.A.T.S. Keel](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459), start the game, switch Keel on in Mods, close the game.
+- Subscribe to [Keel](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459), start the game, switch Keel on in Mods, close the game.
 - `curl`, `sha256sum` and one of `unzip`, `bsdtar` or `python3` (most distros have them).
 
 ## Steps
