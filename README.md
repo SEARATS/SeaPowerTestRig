@@ -6,7 +6,7 @@ The same Sea Power test setup on every tester's PC: a Windows VM built by script
 |---|---|
 | Questions | [R.A.T.S. Discord](https://discord.gg/CzuHd4f8Yf): help, ideas, talk; the first place to ask |
 | Version | `0.1.0` (unreleased) |
-| Game | Sea Power 0.9.3, the current main version; Windows rig built and run with Keel 0.8.0 (2026-11-26), Linux script checked offline |
+| Game | Sea Power 0.9.3, the current main version; Windows rig built and run with Keel 0.8.0 (2026-11-26), Linux rig run in a Linux VM (2026-11-28) |
 | Needs | Windows: Windows 10/11 Pro, Enterprise or Education with Hyper-V, a graphics card Hyper-V can share. Linux: Steam with Proton |
 | Also needs | Your own copy of Sea Power on your own Steam account; [Keel](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459) |
 | Bug reports | [R.A.T.S. feedback board](https://hub.sewerlabs.dev/s/keel) |
