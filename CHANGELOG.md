@@ -10,6 +10,8 @@
 - Linux: `rig.sh` sets and removes the Steam launch option itself while Steam is closed.
 - Linux: `rig.sh` installs, checks and undoes BepInEx (hash checked) and Keel's starter file under Proton.
 - Test checklist and report format for testers.
+- Windows: game driver for the VM (`windows/driver`: start, version question, screenshots, input, test mission); finds the game through Steam, any screen size.
+- `docs/agent-testing.md`: the whole test round step by step, for people and AI agents.
 - Linux: run in a Linux VM (Ubuntu 24.04, Proton): install, status, restore and a game start with Keel work.
 - Linux: `restore` with Steam open now says to empty the launch option (it said to set it); the Steam check no longer matches other programs' command lines; a by-hand BepInEx's `changelog.txt` goes too.
 - Linux: texts say Keel, not R.A.T.S. Keel; docs warn that a screensaver stalls the game's start.
