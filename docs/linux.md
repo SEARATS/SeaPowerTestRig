@@ -38,4 +38,5 @@ A VM with a real graphics card on Linux needs a second card passed through (VFIO
 ## Known
 
 - Keel's Mods menu *Restart* starts the game without the launch option on Linux: start it from Steam instead ([Keel issue 4](https://github.com/SEARATS/RatsSeaPowerKeel/issues/4)).
-- One player ran Keel this way on 2026-11-10; this script has been checked offline, a tester run on Linux is still open.
+- A screensaver or screen lock stalls the game at "Starting the game's web view" until the screen wakes up: switch it off for test runs (Xfce: `xfconf-query -c xfce4-screensaver -p /saver/enabled -n -t bool -s false`).
+- Run in the Linux test VM on 2026-11-28 (Ubuntu 24.04, Proton Experimental, Sea Power 0.9.3, Keel 0.8.0): status, install, restore and a game start all worked.

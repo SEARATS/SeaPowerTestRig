@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# R.A.T.S. Test Rig for Linux: puts BepInEx and R.A.T.S. Keel into Sea Power under Steam Proton, checks and undoes it.
+# R.A.T.S. Test Rig for Linux: puts BepInEx and Keel into Sea Power under Steam Proton, checks and undoes it.
 #   ./rig.sh status     what is installed, what is missing
 #   ./rig.sh install    BepInEx 5.4.23.2 (official zip, hash checked) + Keel's starter file
 #   ./rig.sh restore    takes both out again (your BepInEx folder is moved aside, not deleted)
-# Subscribe to R.A.T.S. Keel on the Workshop and start the game once before "install".
+# Subscribe to Keel on the Workshop and start the game once before "install".
 # Steam's launch option cannot be set from outside while Steam runs; the script prints the line to paste.
 set -euo pipefail
 
@@ -87,7 +87,7 @@ cmd_status() {
 
 cmd_install() {
     find_game || die "Sea Power not found in any Steam library"
-    find_keel || die "R.A.T.S. Keel not found: subscribe on the Workshop, start the game once, then run this again"
+    find_keel || die "Keel not found: subscribe on the Workshop, start the game once, then run this again"
     if [ -d "$GAME/BepInEx/core" ] && [ -f "$GAME/winhttp.dll" ]; then
         say "BepInEx" "already there, kept"
     else
@@ -107,7 +107,7 @@ cmd_install() {
     cp -f "$KEEL/copy-to-BepInEx-plugins/SeaPowerKeel.Stub.dll" "$GAME/BepInEx/plugins/"
     say "Keel starter" "copied"
     echo
-    echo "Then start the game, switch R.A.T.S. Keel on in Mods, restart once. Ctrl+Shift+K shows Keel's report."
+    echo "Then start the game from Steam, switch Keel on in Mods, restart once. Ctrl+Shift+K shows Keel's report."
 }
 
 cmd_restore() {
@@ -121,7 +121,8 @@ cmd_restore() {
             while IFS= read -r f; do [ -n "$f" ] && rm -f "$GAME/$f"; done < "$GAME/BepInEx/rig-added-files.txt"
         else
             # BepInEx came from somewhere else: take only its loader files, never a file the game might own
-            rm -f "$GAME/winhttp.dll" "$GAME/doorstop_config.ini" "$GAME/.doorstop_version"
+            # changelog.txt is BepInEx's too: the game ships none
+            rm -f "$GAME/winhttp.dll" "$GAME/doorstop_config.ini" "$GAME/.doorstop_version" "$GAME/changelog.txt"
         fi
         mv "$GAME/BepInEx" "$aside"
         say "BepInEx" "moved to $(basename "$aside")"
@@ -129,13 +130,18 @@ cmd_restore() {
 }
 
 # Steam rewrites localconfig.vdf when it closes, so the option can only be written while Steam is not running
-steam_running() { pgrep -x steam >/dev/null || pgrep -f steamwebhelper >/dev/null; }
+# by process name only: -f would also match any command line that merely mentions steamwebhelper
+steam_running() { pgrep -x steam >/dev/null || pgrep -x steamwebhelper >/dev/null; }
 
 set_launch_option() {
     local mode="$1"
     if steam_running; then
-        echo "Steam is running: close it (Steam > Exit), then run this again, or set it by hand:"
-        echo "  Steam > Sea Power > Properties > Launch Options: $LAUNCH_OPTION"
+        echo "Steam is running: close it (Steam > Exit), then run this again, or do it by hand:"
+        if [ "$mode" = set ]; then
+            echo "  Steam > Sea Power > Properties > Launch Options: $LAUNCH_OPTION"
+        else
+            echo "  Steam > Sea Power > Properties > Launch Options: empty the box"
+        fi
         return 1
     fi
     command -v python3 >/dev/null || die "python3 is needed to write Steam's settings"
