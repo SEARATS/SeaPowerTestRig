@@ -1,0 +1,141 @@
+# Run on the Hyper-V host as the Windows user who built the rig. The VM must be running.
+param(
+    [string]$Name = 'RatsTestRig',
+    [string]$Root = (Join-Path $HOME 'RatsTestRig'),
+    [securestring]$NewPassword
+)
+$ErrorActionPreference = 'Stop'
+
+$vm = @(Get-VM -Name $Name | Where-Object Name -eq $Name)
+if ($vm.Count -ne 1 -or $vm[0].State -ne 'Running') { throw "Expected one running VM named '$Name'." }
+$vmId = $vm[0].Id
+$path = (Get-Item -LiteralPath (Join-Path $Root "$Name-credential.xml")).FullName
+$current = Import-Clixml -LiteralPath $path
+if ($current -isnot [pscredential] -or $current.GetNetworkCredential().UserName -ne 'tester') {
+    throw "Expected a saved tester credential at $path."
+}
+$pending = "$path.pending"
+if (Test-Path -LiteralPath $pending) { throw "A password change is already in progress or needs recovery. Check $pending." }
+
+if (-not $NewPassword) {
+    $NewPassword = Read-Host 'New password for tester' -AsSecureString
+    $confirmation = Read-Host 'Confirm new password' -AsSecureString
+    if ([pscredential]::new('tester', $NewPassword).GetNetworkCredential().Password -cne
+        [pscredential]::new('tester', $confirmation).GetNetworkCredential().Password) {
+        throw 'The passwords do not match.'
+    }
+}
+if ($NewPassword.Length -eq 0) { throw 'The new password cannot be empty.' }
+$replacement = [pscredential]::new($current.UserName, $NewPassword)
+if ($replacement.GetNetworkCredential().Password -ceq $current.GetNetworkCredential().Password) {
+    throw 'Choose a password different from the current password.'
+}
+
+$updateGuest = {
+    param([securestring]$Password, [bool]$UpdateAccount)
+    $ErrorActionPreference = 'Stop'
+    $winlogon = Get-Item 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+    $autoLogon = $winlogon.GetValue('AutoAdminLogon') -eq '1' -and $winlogon.GetValue('DefaultUserName') -eq 'tester'
+    if ($autoLogon -and -not ('RigAutoLogonSecret' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Security;
+
+public static class RigAutoLogonSecret {
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LsaString {
+        public ushort Length;
+        public ushort MaximumLength;
+        public IntPtr Buffer;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LsaObjectAttributes {
+        public uint Length;
+        public IntPtr RootDirectory;
+        public IntPtr ObjectName;
+        public uint Attributes;
+        public IntPtr SecurityDescriptor;
+        public IntPtr SecurityQualityOfService;
+    }
+
+    [DllImport("advapi32.dll")]
+    private static extern uint LsaOpenPolicy(IntPtr system, ref LsaObjectAttributes attributes, uint access, out IntPtr handle);
+    [DllImport("advapi32.dll")]
+    private static extern uint LsaStorePrivateData(IntPtr handle, ref LsaString key, ref LsaString value);
+    [DllImport("advapi32.dll")]
+    private static extern uint LsaNtStatusToWinError(uint status);
+    [DllImport("advapi32.dll")]
+    private static extern uint LsaClose(IntPtr handle);
+
+    public static void SetPassword(SecureString password) {
+        const uint PolicyCreateSecret = 0x20;
+        const string SecretName = "DefaultPassword";
+        var attributes = new LsaObjectAttributes();
+        IntPtr policy;
+        uint status = LsaOpenPolicy(IntPtr.Zero, ref attributes, PolicyCreateSecret, out policy);
+        if (status != 0) throw new Win32Exception((int)LsaNtStatusToWinError(status));
+
+        var key = new LsaString();
+        var value = new LsaString();
+        try {
+            key.Buffer = Marshal.StringToHGlobalUni(SecretName);
+            key.Length = (ushort)(SecretName.Length * 2);
+            key.MaximumLength = (ushort)(key.Length + 2);
+            value.Length = checked((ushort)(password.Length * 2));
+            value.MaximumLength = checked((ushort)(value.Length + 2));
+            value.Buffer = Marshal.SecureStringToGlobalAllocUnicode(password);
+            status = LsaStorePrivateData(policy, ref key, ref value);
+            if (status != 0) throw new Win32Exception((int)LsaNtStatusToWinError(status));
+        } finally {
+            if (value.Buffer != IntPtr.Zero) Marshal.ZeroFreeGlobalAllocUnicode(value.Buffer);
+            if (key.Buffer != IntPtr.Zero) Marshal.FreeHGlobal(key.Buffer);
+            LsaClose(policy);
+        }
+    }
+}
+'@
+    }
+    if ($UpdateAccount) { Set-LocalUser -Name 'tester' -Password $Password }
+    if ($autoLogon) {
+        [RigAutoLogonSecret]::SetPassword($Password)
+        # Winlogon can fall back to this plaintext value on older installations.
+        $winlogon.DeleteValue('DefaultPassword', $false)
+    }
+}
+
+$session = $null
+$staged = $false
+$keepPending = $false
+try {
+    # Stage the DPAPI-encrypted credential before making any change in the guest.
+    $replacement | Export-Clixml -LiteralPath $pending -NoClobber
+    $staged = $true
+    $session = New-PSSession -VMId $vmId -Credential $current
+    try {
+        Invoke-Command -Session $session -ScriptBlock $updateGuest -ArgumentList $NewPassword, $true
+        Invoke-Command -VMId $vmId -Credential $replacement -ScriptBlock { }
+        [IO.File]::Replace($pending, $path, [NullString]::Value)
+    } catch {
+        $failure = $_
+        try {
+            $oldPasswordWorks = $true
+            try { Invoke-Command -VMId $vmId -Credential $current -ScriptBlock { } }
+            catch { $oldPasswordWorks = $false }
+            Invoke-Command -Session $session -ScriptBlock $updateGuest -ArgumentList $current.Password, (-not $oldPasswordWorks)
+            Invoke-Command -VMId $vmId -Credential $current -ScriptBlock { }
+        } catch {
+            $keepPending = $true
+            Write-Warning "Could not verify rollback. The original XML and encrypted candidate at $pending are available for recovery. $($_.Exception.Message)" -WarningAction Continue
+        }
+        throw $failure
+    }
+} finally {
+    if ($session) { Remove-PSSession $session -ErrorAction SilentlyContinue }
+    if ($staged -and -not $keepPending -and (Test-Path -LiteralPath $pending)) {
+        Remove-Item -LiteralPath $pending -Force
+    }
+}
+"Updated the tester password and verified PowerShell Direct. Credential file: $path"
