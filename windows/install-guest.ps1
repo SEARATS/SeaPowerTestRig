@@ -3,14 +3,26 @@
 param([string]$Name = 'RatsTestRig', [string]$Root = (Join-Path $HOME 'RatsTestRig'), [switch]$Dev)
 $ErrorActionPreference = 'Stop'
 $cred = Import-Clixml (Join-Path $Root "$Name-credential.xml")
-$s = New-PSSession -VMName $Name -Credential $cred
+$s = $null
+foreach ($attempt in 1..12) {
+    try {
+        $s = New-PSSession -VMName $Name -Credential $cred
+        break
+    } catch {
+        if ($attempt -eq 12) { throw }
+        Start-Sleep -Seconds 5
+    }
+}
 try {
     Invoke-Command -Session $s { New-Item -ItemType Directory -Force C:\rig-run | Out-Null }
     Copy-Item -ToSession $s -Path (Join-Path $PSScriptRoot 'guest-setup.ps1') -Destination 'C:\rig-run\guest-setup.ps1' -Force
     Invoke-Command -Session $s -ArgumentList $Dev.IsPresent {
         param($dev)
-        & powershell -NoProfile -ExecutionPolicy Bypass -File C:\rig-run\guest-setup.ps1 @(if ($dev) { '-Dev' })
+        $guestArgs = @()
+        if ($dev) { $guestArgs += '-Dev' }
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\rig-run\guest-setup.ps1 @guestArgs
+        if ($LASTEXITCODE -ne 0) { throw "Guest setup exited with code $LASTEXITCODE." }
     }
 } finally { Remove-PSSession $s }
-''
-'Next: open the VM (windows\open-vm.ps1), sign in to Steam there, install Sea Power, then Keel (docs/windows.md).'
+
+# Next: VM window open (windows\open-vm.ps1), sign in to Steam there, install Sea Power, then Keel (docs/windows.md).
