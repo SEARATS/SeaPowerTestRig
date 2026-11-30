@@ -11,13 +11,15 @@ if (-not $Yes) {
     if ($Save) { "would copy $disk over $clean" } else { "would copy $clean over $disk (everything since the clean copy is lost)" }
     'nothing changed: pass -Yes'; exit 0
 }
-if ((Get-VM $Name).State -ne 'Off') { Stop-VM $Name -Force }
+$source = if ($Save) { $disk } else { $clean }
+if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Source disk not found at $source" }
+if ((Get-VM -Name $Name).State -ne 'Off') { Stop-VM -Name $Name -Force }
+if ((Get-VM -Name $Name).State -ne 'Off') { throw "Shut down $Name before copying its disk." }
 if ($Save) {
     New-Item -ItemType Directory -Force (Split-Path $clean) | Out-Null
-    Copy-Item $disk $clean -Force; 'saved the current disk as the clean copy'
+    Copy-Item -LiteralPath $disk -Destination $clean -Force; 'saved the current disk as the clean copy'
 } else {
-    if (-not (Test-Path $clean)) { throw "no clean copy at $clean (make one with -Save -Yes)" }
-    Copy-Item $clean $disk -Force; 'disk put back to the clean copy'
+    Copy-Item -LiteralPath $clean -Destination $disk -Force; 'disk put back to the clean copy'
 }
-Start-VM $Name
+Start-VM -Name $Name
 & (Join-Path $PSScriptRoot 'wait-ready.ps1') -Name $Name -Root $Root -Minutes 10
