@@ -1,8 +1,10 @@
 # Run on the Hyper-V host as the Windows user who built the rig. The VM must be running.
+[CmdletBinding(DefaultParameterSetName = 'Change')]
 param(
     [string]$Name = 'RatsTestRig',
     [string]$Root = (Join-Path $HOME 'RatsTestRig'),
-    [securestring]$NewPassword
+    [Parameter(ParameterSetName = 'Change')][securestring]$NewPassword,
+    [Parameter(Mandatory, ParameterSetName = 'Resume')][switch]$Resume
 )
 $ErrorActionPreference = 'Stop'
 
@@ -10,26 +12,7 @@ $vm = @(Get-VM -Name $Name | Where-Object Name -eq $Name)
 if ($vm.Count -ne 1 -or $vm[0].State -ne 'Running') { throw "Expected one running VM named '$Name'." }
 $vmId = $vm[0].Id
 $path = (Get-Item -LiteralPath (Join-Path $Root "$Name-credential.xml")).FullName
-$current = Import-Clixml -LiteralPath $path
-if ($current -isnot [pscredential] -or $current.GetNetworkCredential().UserName -ne 'tester') {
-    throw "Expected a saved tester credential at $path."
-}
 $pending = "$path.pending"
-if (Test-Path -LiteralPath $pending) { throw "A password change is already in progress or needs recovery. Check $pending." }
-
-if (-not $NewPassword) {
-    $NewPassword = Read-Host 'New password for tester' -AsSecureString
-    $confirmation = Read-Host 'Confirm new password' -AsSecureString
-    if ([pscredential]::new('tester', $NewPassword).GetNetworkCredential().Password -cne
-        [pscredential]::new('tester', $confirmation).GetNetworkCredential().Password) {
-        throw 'The passwords do not match.'
-    }
-}
-if ($NewPassword.Length -eq 0) { throw 'The new password cannot be empty.' }
-$replacement = [pscredential]::new($current.UserName, $NewPassword)
-if ($replacement.GetNetworkCredential().Password -ceq $current.GetNetworkCredential().Password) {
-    throw 'Choose a password different from the current password.'
-}
 
 $updateGuest = {
     param([securestring]$Password, [bool]$UpdateAccount)
@@ -102,20 +85,56 @@ public static class RigAutoLogonSecret {
     if ($autoLogon) {
         [RigAutoLogonSecret]::SetPassword($Password)
         # Winlogon can fall back to this plaintext value on older installations.
-        $winlogon.DeleteValue('DefaultPassword', $false)
+        if ($winlogon.GetValueNames() -contains 'DefaultPassword') {
+            Remove-ItemProperty -LiteralPath $winlogon.PSPath -Name 'DefaultPassword'
+        }
     }
 }
 
 $session = $null
 $staged = $false
 $keepPending = $false
+# A second invocation must not resume a change that is still in progress.
+$lock = [IO.FileStream]::new("$path.lock", [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite,
+    [IO.FileShare]::None, 4096, [IO.FileOptions]::DeleteOnClose)
 try {
-    # Stage the DPAPI-encrypted credential before making any change in the guest.
-    $replacement | Export-Clixml -LiteralPath $pending -NoClobber
-    $staged = $true
-    $session = New-PSSession -VMId $vmId -Credential $current
+    $current = Import-Clixml -LiteralPath $path
+    if ($current -isnot [pscredential] -or $current.GetNetworkCredential().UserName -ne 'tester') {
+        throw "Expected a saved tester credential at $path."
+    }
+    $updateAccount = $true
+    if ($Resume) {
+        $replacement = Import-Clixml -LiteralPath $pending
+        if ($replacement -isnot [pscredential] -or $replacement.UserName -ne $current.UserName) {
+            throw "Expected a pending credential for the same tester account at $pending."
+        }
+        try { $session = New-PSSession -VMId $vmId -Credential $current }
+        catch {
+            $session = New-PSSession -VMId $vmId -Credential $replacement
+            $updateAccount = $false
+        }
+    } else {
+        if (Test-Path -LiteralPath $pending) { throw 'A pending password change exists. Run this script with -Resume to finish it.' }
+        if (-not $NewPassword) {
+            $NewPassword = Read-Host 'New password for tester' -AsSecureString
+            $confirmation = Read-Host 'Confirm new password' -AsSecureString
+            if ([pscredential]::new('tester', $NewPassword).GetNetworkCredential().Password -cne
+                [pscredential]::new('tester', $confirmation).GetNetworkCredential().Password) {
+                throw 'The passwords do not match.'
+            }
+        }
+        if ($NewPassword.Length -eq 0) { throw 'The new password cannot be empty.' }
+        $replacement = [pscredential]::new($current.UserName, $NewPassword)
+        if ($replacement.GetNetworkCredential().Password -ceq $current.GetNetworkCredential().Password) {
+            throw 'Choose a password different from the current password.'
+        }
+        # Stage the DPAPI-encrypted credential before making any change in the guest.
+        $replacement | Export-Clixml -LiteralPath $pending -NoClobber
+        $staged = $true
+        $session = New-PSSession -VMId $vmId -Credential $current
+    }
     try {
-        Invoke-Command -Session $session -ScriptBlock $updateGuest -ArgumentList $NewPassword, $true
+        Invoke-Command -Session $session -ScriptBlock $updateGuest -ArgumentList $replacement.Password, $updateAccount
         Invoke-Command -VMId $vmId -Credential $replacement -ScriptBlock { }
         [IO.File]::Replace($pending, $path, [NullString]::Value)
     } catch {
@@ -133,9 +152,11 @@ try {
         throw $failure
     }
 } finally {
-    if ($session) { Remove-PSSession $session -ErrorAction SilentlyContinue }
-    if ($staged -and -not $keepPending -and (Test-Path -LiteralPath $pending)) {
-        Remove-Item -LiteralPath $pending -Force
-    }
+    try {
+        if ($session) { Remove-PSSession $session -ErrorAction SilentlyContinue }
+        if ($staged -and -not $keepPending -and (Test-Path -LiteralPath $pending)) {
+            Remove-Item -LiteralPath $pending -Force
+        }
+    } finally { $lock.Dispose() }
 }
 "Updated the tester password and verified PowerShell Direct. Credential file: $path"

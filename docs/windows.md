@@ -46,6 +46,8 @@ Use `windows\setup.ps1 -Iso <path to ISO> -PromptForPassword` to choose and conf
 
 To change the guest's `tester` password, run `windows\change-guest-password.ps1` on the host as the user who built the rig, with the VM running. The script prompts for the new password, updates automatic sign-in if enabled for `tester`, and verifies PowerShell Direct with the new password before replacing the saved credential XML. Use `-Name` and `-Root` for a custom rig. After changing the password, save a new clean copy when the VM is in the state you want to keep. Restoring a disk saved with the old password also restores that password inside the guest.
 
+If a password change leaves an encrypted `.pending` file, run `windows\change-guest-password.ps1 -Resume` with the same host user, VM name and rig directory. It uses the password you already entered, updates automatic sign-in when enabled, and verifies a fresh guest login before replacing the saved credential.
+
 `windows\setup.ps1` removes the new VM, its build directory and credentials if VM creation, either readiness check, GPU setup or guest software installation fails. Add `-KeepFailedVM` to keep the VM and its files for inspection or manual completion.
 
 `windows\build-vm.ps1` supports the same switch. When run by itself it returns after starting the VM. Failures reported by a later, separately run `wait-ready.ps1` leave that VM available for inspection.
@@ -78,6 +80,7 @@ To change the guest's `tester` password, run `windows\change-guest-password.ps1`
 | VM sits at "Press any key to boot from CD" | open it (`open-vm.ps1`) and press a key; then wait as normal |
 | The VM loses DNS after the host restarts | run `windows\network-rules.ps1` to refresh the rules if the Hyper-V Default Switch gateway changed |
 | Game shows a black or blank window | `gpu-setup.ps1 -DriverOnly`; check the card in the VM: `vm-run.ps1 -Command "Get-CimInstance Win32_VideoController \| Select Name, Status"` |
+| VMConnect immediately shows “Video remoting was disconnected” in Enhanced Session | Open `vmconnect.exe localhost RatsTestRig /edit`. Close the small **Connect to RatsTestRig** display-settings dialog with its **X** to open the Basic Session console. Use **Clipboard > Type Clipboard Text** to paste text into the guest. This worked on the GPU-partitioned Windows 11 rig with KB5132061 and guest RDP disconnect reason 17. |
 | "GPU readback failed" message box | seen at 1024x768 while the Encyclopedia loaded; at 1920x1080 a mission ran fine |
 | Game crashes on mission load ("code 43") | the share is too small: `gpu-setup.ps1 -Share 0.3` |
 | PC freezes when the VM starts | the share is too big: `gpu-setup.ps1 -Share 0.25` or lower |
