@@ -1,6 +1,6 @@
 # Sea Power: R.A.T.S. Test Rig
 
-The same Sea Power test setup on every tester's PC: a Windows VM built by script, or one script for Linux, so mod tests stay away from your own game and give results we can compare.
+Build a Windows or Ubuntu test VM on a Windows Hyper-V host, or add the R.A.T.S. mod setup to an existing Linux Steam installation.
 
 | | |
 |---|---|
@@ -15,6 +15,7 @@ The same Sea Power test setup on every tester's PC: a Windows VM built by script
 ## What you get
 
 - Windows: a Hyper-V Windows 11 VM, installed unattended, with a share of your graphics card (GPU-P).
+- Ubuntu Desktop on Hyper-V shares the host GPU and opens Steam in VMConnect. The rig configures Proton for Sea Power and installs BepInEx and the Keel starter on launch after the Workshop download.
 - The VM reaches the internet only, not your home network or your PC (`-AllowLan` to change that).
 - Steam and the Visual C++ runtime installed in the VM by script; git, Python and .NET 8 with `-Dev`.
 - A clean copy of the VM's disk to go back to after testing other authors' mods.
@@ -26,8 +27,9 @@ The same Sea Power test setup on every tester's PC: a Windows VM built by script
 
 | Your PC | Steps |
 |---|---|
-| Windows | [docs/windows.md](docs/windows.md): about 1 hour, most of it waiting |
-| Linux | [docs/linux.md](docs/linux.md): about 5 minutes |
+| Windows with a Windows guest | [Windows VM](docs/windows.md) |
+| Existing Linux Steam installation | [Linux mod setup](docs/linux.md) |
+| Windows with an Ubuntu guest | [Ubuntu Desktop VM, GPU sharing and Steam](docs/linux-vm.md) |
 
 Short Windows version: one command in this folder; it checks Hyper-V and your rights first and says what to fix:
 
