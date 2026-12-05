@@ -27,6 +27,9 @@ $lock = [IO.FileStream]::new("$path.lock", [IO.FileMode]::OpenOrCreate, [IO.File
     [IO.FileShare]::None, 4096, [IO.FileOptions]::DeleteOnClose)
 $recoverable = $false
 try {
+    if (Test-Path -LiteralPath (Join-Path (Split-Path $path) 'disk-switch.json')) {
+        throw 'Finish the interrupted clean-copy operation before changing the password.'
+    }
     $current = Import-Clixml -LiteralPath $path
     if ($current -isnot [pscredential] -or $current.UserName -cne 'tester') {
         throw "Expected a saved tester credential at $path."
