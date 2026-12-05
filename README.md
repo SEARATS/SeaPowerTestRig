@@ -22,7 +22,7 @@ Build a Windows or Ubuntu test VM on a Windows Hyper-V host, or add the R.A.T.S.
 
 - For an existing Linux Steam installation, `linux/rig.sh` installs BepInEx and the Keel starter, sets the Proton launch option, reports installation status, and can undo the setup.
 - Both VMs have internet access and restrict private-network traffic by default. The Ubuntu rig allows SSH from the host gateway. The Windows guest builder offers `-AllowLan` to skip its LAN restrictions.
-- Both VM workflows include a helper to save a clean disk after setup and restore it between tests. The Ubuntu helper also saves the matching tester credential.
+- Both VM workflows can restore a clean disk between tests. The Ubuntu rig runs on a differencing VHDX and resets by attaching a fresh child of the saved baseline and restoring its matching tester credential.
 - A shared [mission checklist and report format](docs/testing.md) for comparing results across rigs.
 - Windows guest controls for launching the game, taking screenshots, sending clicks and running a test mission. [Game driver](windows/driver/) · [Step-by-step testing guide for people and AI agents](docs/agent-testing.md)
 

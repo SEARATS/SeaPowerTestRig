@@ -185,6 +185,7 @@ function Write-RigSummary($VM, $Paths) {
         if ($drive.Path) {
             try {
                 $vhd = Get-VHD -Path $drive.Path
+                if ($vhd.ParentPath) { "Clean baseline: $($vhd.ParentPath)" }
                 "Disk capacity: $($vhd.Size / 1GB) GiB ($($vhd.VhdType))"
             } catch { Write-Warning "Could not read disk capacity for $($drive.Path): $_" }
         }
