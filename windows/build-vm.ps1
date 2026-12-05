@@ -123,6 +123,7 @@ public static class IsoWriter {
     $vhd = Join-Path $vmDir "$Name.vhdx"
     $creationStarted = $true
     $createdVm = New-VM -Name $Name -Generation 2 -MemoryStartupBytes $memBytes -Path $Root -NewVHDPath $vhd -NewVHDSizeBytes $diskBytes -SwitchName $Switch
+    @{VMId=$createdVm.Id.ToString(); SourceIso=$Iso} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $vmDir 'build-info.json') -Encoding UTF8
     # Checkpoints off: GPU sharing does not allow them; clean-copy.ps1 keeps a clean disk instead
     Set-VM -Name $Name -ProcessorCount $Cores -StaticMemory -AutomaticCheckpointsEnabled $false -CheckpointType Disabled `
         -AutomaticStartAction Nothing -AutomaticStopAction ShutDown -Notes 'R.A.T.S. Test Rig: Sea Power test VM. Keep no secrets in it.'

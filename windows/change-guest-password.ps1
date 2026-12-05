@@ -98,6 +98,9 @@ $keepPending = $false
 $lock = [IO.FileStream]::new("$path.lock", [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite,
     [IO.FileShare]::None, 4096, [IO.FileOptions]::DeleteOnClose)
 try {
+    if (Test-Path -LiteralPath (Join-Path (Join-Path $Root $Name) 'disk-switch.json')) {
+        throw 'Finish the interrupted clean-copy operation before changing the password.'
+    }
     $current = Import-Clixml -LiteralPath $path
     if ($current -isnot [pscredential] -or $current.GetNetworkCredential().UserName -ne 'tester') {
         throw "Expected a saved tester credential at $path."

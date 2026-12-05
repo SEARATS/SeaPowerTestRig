@@ -283,6 +283,7 @@ try {
         "Virtual disk: $($drive.Path)"
         try {
             $disk = Get-VHD -Path $drive.Path
+            if ($disk.ParentPath) { "Clean baseline: $($disk.ParentPath)" }
             "  Capacity: $([math]::Round($disk.Size / 1GB, 2)) GB ($($disk.VhdType))"
         } catch {
             Write-Warning "Could not read the virtual disk capacity. $($_.Exception.Message)"

@@ -17,7 +17,7 @@ The same Sea Power test setup on every tester's PC: a Windows VM built by script
 - Windows: a Hyper-V Windows 11 VM, installed unattended, with a share of your graphics card (GPU-P).
 - The VM reaches the internet only, not your home network or your PC (`-AllowLan` to change that).
 - Steam and the Visual C++ runtime installed in the VM by script; git, Python and .NET 8 with `-Dev`.
-- A clean copy of the VM's disk to go back to after testing other authors' mods.
+- A Windows disk baseline and matching tester credential. After a mod test, the VM can start on a fresh differencing VHDX.
 - Linux: `rig.sh` puts BepInEx (official zip, hash checked) and Keel into the game under Proton, checks it, undoes it.
 - A short test checklist and report format, so results from different PCs line up ([docs/testing.md](docs/testing.md)).
 - A game driver for the VM (`windows\driver\`: start, Ignore the version question, screenshots, clicks, a test mission) and a step-by-step guide that people and AI agents (Claude, Codex) follow: [docs/agent-testing.md](docs/agent-testing.md).

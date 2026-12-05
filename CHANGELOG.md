@@ -4,7 +4,7 @@
 
 - Windows: Hyper-V VM built unattended by script, internet only, GPU sharing for any NVIDIA, AMD or Intel card.
 - Windows: Steam and the Visual C++ runtime installed in the VM by script; dev tools with `-Dev`.
-- Windows: clean copy of the VM's disk, save and put back.
+- Windows rigs reset using a differencing VHDX and the saved tester credential. Full retirement removes the VM, its disks, baselines and host credentials.
 - Windows: `vm-desktop.ps1` runs a command on the VM's desktop.
 - Windows: `setup.ps1` does the whole rig in one command and checks Hyper-V, rights and graphics card first.
 - Linux: `rig.sh` sets and removes the Steam launch option itself while Steam is closed.
