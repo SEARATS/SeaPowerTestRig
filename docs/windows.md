@@ -44,7 +44,7 @@ Use `windows\setup.ps1 -Iso <path to ISO> -PromptForPassword` to choose and conf
 
 ## Day to day
 
-To change the guest's `tester` password, run `windows\change-guest-password.ps1` on the host as the user who built the rig, with the VM running. The script prompts for the new password, updates automatic sign-in if enabled for `tester`, and verifies PowerShell Direct with the new password before replacing the saved credential XML. Use `-Name` and `-Root` for a custom rig. After changing the password, save a new clean copy when the VM is in the state you want to keep. Restoring a disk saved with the old password also restores that password inside the guest.
+To change the guest's `tester` password, run `windows\change-guest-password.ps1` on the host as the user who built the rig, with the VM running. The script prompts for the new password, updates automatic sign-in if enabled for `tester`, and verifies PowerShell Direct with the new password before replacing the saved credential XML. Use `-Name` and `-Root` for a custom rig. A new baseline saves the matching encrypted credential. Restoring it rolls back the guest password and host credential together. A legacy disk-only save restores only the guest disk and requires the password that was valid when it was saved.
 
 If a password change leaves an encrypted `.pending` file, run `windows\change-guest-password.ps1 -Resume` with the same host user, VM name and rig directory. It uses the password you already entered, updates automatic sign-in when enabled, and verifies a fresh guest login before replacing the saved credential.
 
@@ -63,7 +63,15 @@ If a password change leaves an encrypted `.pending` file, run `windows\change-gu
 | A new clean state (game update) | update in the VM, shut down, `windows\clean-copy.ps1 -Save -Yes` |
 | Let it reach your home network | `build-vm.ps1 -AllowLan`, or remove the rules: `Get-VMNetworkAdapterExtendedAcl -VMName RatsTestRig \| Remove-VMNetworkAdapterExtendedAcl` |
 | Rules back | `windows\network-rules.ps1` |
-| Remove it all | `Stop-VM RatsTestRig -Force; Remove-VM RatsTestRig -Force`, then delete `~\RatsTestRig` |
+| Remove the entire rig | Shut down Windows. Preview with `windows\clean-copy.ps1 -Remove`, then repeat with `-VMId <GUID from preview> -Yes`. This unregisters the VM and deletes its working disk, saved baselines, generated answer ISO, and host credentials. |
+
+### Disk space and recovery
+
+Run the helper as the Windows user who built the rig. Omit `-Yes` to preview the operation. New builds start on a standalone VHDX. The first save makes a read-only parent under `<Root>\clean\<VM ID>` and attaches a writable differencing disk. A reset verifies the baseline checksums and starts Windows on a fresh child. The child grows with guest writes. Keep its parent at the saved path.
+
+Saving an updated baseline temporarily needs space for another standalone image. Once the new baseline is attached, the helper releases the previous working disk and superseded Windows baseline. Existing `clean\<Name>-clean.vhdx` saves can still serve as parents. Save and restore shut down the VM as needed, start it again and wait for PowerShell Direct.
+
+If a disk switch is interrupted, repeat the same operation with `-Yes`. If retirement is interrupted, repeat `-Remove -VMId <GUID> -Yes` using the same name and root. Retirement also removes an exclusively attached disk that was moved outside the build folder. The source Windows ISO and unrelated build-directory files are retained.
 
 ## Steam account in the VM
 

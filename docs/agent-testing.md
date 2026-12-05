@@ -25,7 +25,7 @@ Keel's is `docs/how-to-test.md` in [SEARATS/RatsSeaPowerKeel](https://github.com
 | Windows VM | `powershell -ExecutionPolicy Bypass -File windows\setup.ps1 -Iso <Win11.iso>`: checks, VM, Windows, graphics card, Steam; about an hour ([windows.md](windows.md)) |
 | Dev tools in the VM | `windows\install-guest.ps1 -Dev`: git, Python, .NET 8 |
 | Steam in the VM | the person signs in (a second Steam account with Family Sharing keeps their PC's Steam signed in), installs Sea Power, subscribes to Keel |
-| Clean copy | `windows\clean-copy.ps1 -Save -Yes` once Steam, the game and Keel are in |
+| Clean copy | `windows\clean-copy.ps1 -Save -Yes` once Steam, the game and Keel are in. Saves the disk and tester credential together |
 | Linux | `linux/rig.sh status / install / restore` ([linux.md](linux.md)); best as a second Linux user with its own Steam; screensaver and screen lock off |
 
 From the host PC: `windows\vm-run.ps1 -Command "..."` runs a command in the VM (PowerShell Direct), `windows\vm-desktop.ps1 -Command "..."`
