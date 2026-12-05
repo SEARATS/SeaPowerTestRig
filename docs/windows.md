@@ -1,6 +1,8 @@
 # R.A.T.S. Test Rig on Windows
 
-A Hyper-V Windows 11 VM with a share of your graphics card. Built and set up by script; you sign in to Steam yourself.
+A Hyper-V Windows 11 Pro VM for a Windows 10 or Windows 11 host. The scripts set up Windows and Steam, and you sign in to Steam yourself.
+
+Microsoft supports running a Windows 11 guest in a Generation 2 VM with Secure Boot and vTPM. The scripts use `Get-VMPartitionableGpu` on hosts with the older Hyper-V module and `Get-VMHostPartitionableGpu` where available. A card listed on the host still needs a working driver inside the guest, especially when the host runs Windows 10 and the guest runs Windows 11. [Windows 11 VM requirements](https://learn.microsoft.com/en-us/windows/whats-new/windows-11-requirements), [Microsoft GPU-P support guidance](https://learn.microsoft.com/en-us/troubleshoot/windows-server/virtualization/troubleshoot-hyper-v-gpu-assignment-partitioning-passthrough-issues)
 
 ## Before you start
 
@@ -8,43 +10,68 @@ A Hyper-V Windows 11 VM with a share of your graphics card. Built and set up by 
 |---|---|
 | Windows 10/11 **Pro, Enterprise or Education** | Home has no Hyper-V |
 | Hyper-V on | admin PowerShell: `Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All`, restart |
-| Your user in "Hyper-V Administrators" | admin PowerShell: `Add-LocalGroupMember -Group "Hyper-V Administrators" -Member $env:USERNAME`, sign out and in. Or run every script from an admin window |
-| A Windows 11 ISO | [Microsoft's download page](https://www.microsoft.com/software-download/windows11), "Download Windows 11 Disk Image (ISO)" |
-| About 16 GB RAM free for a 12 GB VM, 150 GB disk | the game wants it; `-Memory 10GB` / `-Disk 100GB` to go smaller |
+| Your user in "Hyper-V Administrators" | admin Powershell: `Add-LocalGroupMember -SID S-1-5-32-578 -Member $env:USERNAME`, then sign out and in. Running the scripts as administrator also works |
+| An English x64 Windows 11 ISO with Windows 11 Pro | [Microsoft's download page](https://www.microsoft.com/software-download/windows11), "Download Windows 11 Disk Image (ISO)" |
+| About 16 GB RAM free for a 12 GB VM, 150 GB virtual disk by default | Use `-Memory 10GB` to reduce RAM or `-Disk 100GB` for a smaller disk capacity (Hyper-V only commits what's actually used)|
 | A recent NVIDIA, AMD or Intel graphics driver | GPU sharing copies it into the VM |
 
 ## Steps
 
-All from PowerShell in the rig folder. Every script takes `-Name` (default `RatsTestRig`) and `-Root` (default `~\RatsTestRig`).
+Run these commands from 64-bit Windows PowerShell 5.1 or higher in the rig folder. Host scripts take `-Name` (default `RatsTestRig`). Scripts that read or write rig files also take `-Root` (default `~\RatsTestRig`).
+
+Use `windows\setup.ps1 -Iso <path to ISO> -PromptForPassword` to choose and confirm the initial password for `tester` in a masked prompt. Setup generates a random password by default. Use a password unique to this VM, since the generated `unattend.iso` contains the initial password for Windows Setup.
 
 1. **Build**: `windows\build-vm.ps1 -Iso <path to ISO>`
    - Windows installs by itself, restarts once or twice; 15-45 minutes.
 2. **Wait**: `windows\wait-ready.ps1 -Minutes 60` until it says READY.
 3. **Graphics**: `windows\gpu-setup.ps1`
+   - `windows\gpu-setup.ps1 -CheckOnly` checks whether Hyper-V lists a GPU and can match it to a host driver. It can run before a VM exists.
+   - `-Gpu 'NVIDIA'` filters the card by name. If several cards are partitionable, the host's adapter cmdlet must support `-InstancePath` to select one.
    - gives the VM a quarter of the card (`-Share 0.3` for a bit more; stay under 0.35).
    - after **every** graphics driver update on your PC: `windows\gpu-setup.ps1 -DriverOnly`.
 4. **Steam**: `windows\install-guest.ps1` (`-Dev` adds git, Python, .NET 8 for building mods inside).
+   - The VM desktop gets a **SteamApps** shortcut to Steam's `steamapps` folder.
 5. **Open the VM**: `windows\open-vm.ps1`
-   - if a sign-in box for an "enhanced session" shows, close it: the basic view shows the desktop.
+   - If VMConnect asks for a password in an enhanced session, use the **Enhanced Session Mode** toolbar button to switch to Basic Session and see the signed-in `tester` console.
+   - Basic Session Mode does not offer Copy-Paste via Ctrl-C and Ctrl-V; click Clipboard -> Type Clipboard Text for paste functionality.
+   - To obtain full Ctrl-C and Ctrl-V functionality, change the test user's password to something known via the `windows\change-guest-password.ps1` script, then switch to Enhanced Session Mode and provide the password.
+   - New rigs set Basic Session to 1920 × 1080. To apply that setting to an existing rig, shut it down and run `Set-VMVideo -VMName RatsTestRig -ResolutionType Single -HorizontalResolution 1920 -VerticalResolution 1080` from the host before starting it again.
    - in the VM: start Steam, sign in, install Sea Power, subscribe to [Keel](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459).
    - run `KeelSetup.exe` from Keel's Workshop folder (Keel's [install steps](https://github.com/struckl/SeaPowerKeel/blob/main/docs/install.md)).
-   - in the game: resolution to 1920x1080 in Options (the first start comes up at 1024x768), Mod Manager > tick Keel (and every mod you test) > Accept > Restart.
+   - In the game, set the resolution to 1920 × 1080 in Options. In Mod Manager, enable Keel and the mods you want to test, then choose Accept > Restart.
    - new subscriptions must be ticked in the Mod Manager: a line written into `usersettings.ini` by hand is not enough.
 6. **Clean copy**: shut the VM down and run `windows\clean-copy.ps1 -Save -Yes`.
 
 ## Day to day
 
+To change the guest's `tester` password, run `windows\change-guest-password.ps1` on the host as the user who built the rig, with the VM running. The script prompts for the new password, updates automatic sign-in if enabled for `tester`, and verifies PowerShell Direct with the new password before replacing the saved credential XML. Use `-Name` and `-Root` for a custom rig. A new baseline saves the matching encrypted credential. Restoring it rolls back the guest password and host credential together. A legacy disk-only save restores only the guest disk and requires the password that was valid when it was saved.
+
+If a password change leaves an encrypted `.pending` file, run `windows\change-guest-password.ps1 -Resume` with the same host user, VM name and rig directory. It uses the password you already entered, updates automatic sign-in when enabled, and verifies a fresh guest login before replacing the saved credential.
+
+`windows\setup.ps1` removes the new VM, its build directory and credentials if VM creation, either readiness check, GPU setup or guest software installation fails. Add `-KeepFailedVM` to keep the VM and its files for inspection or manual completion.
+
+`windows\build-vm.ps1` supports the same switch. When run by itself it returns after starting the VM. Failures reported by a later, separately run `wait-ready.ps1` leave that VM available for inspection.
+
 | Want | Do |
 |---|---|
 | Start / stop the VM | `Start-VM RatsTestRig` / `Stop-VM RatsTestRig` (it holds its RAM while it runs) |
 | See its screen | `windows\open-vm.ps1` |
+| Change the guest test user password | With the VM running, run `windows\change-guest-password.ps1` on the host to update the password and saved credential XML. |
 | Run a command in it from your PC | `windows\vm-run.ps1 -Command "..."` |
 | The same on its desktop (Steam, the game) | `windows\vm-desktop.ps1 -Command "..."` |
 | Back to the clean state | `windows\clean-copy.ps1 -Yes` (after other authors' mods, or when something looks wrong) |
 | A new clean state (game update) | update in the VM, shut down, `windows\clean-copy.ps1 -Save -Yes` |
 | Let it reach your home network | `build-vm.ps1 -AllowLan`, or remove the rules: `Get-VMNetworkAdapterExtendedAcl -VMName RatsTestRig \| Remove-VMNetworkAdapterExtendedAcl` |
 | Rules back | `windows\network-rules.ps1` |
-| Remove it all | `Stop-VM RatsTestRig -Force; Remove-VM RatsTestRig -Force`, then delete `~\RatsTestRig` |
+| Remove the entire rig | Shut down Windows. Preview with `windows\clean-copy.ps1 -Remove`, then repeat with `-VMId <GUID from preview> -Yes`. This unregisters the VM and deletes its working disk, saved baselines, generated answer ISO, and host credentials. |
+
+### Disk space and recovery
+
+Run the helper as the Windows user who built the rig. Omit `-Yes` to preview the operation. New builds start on a standalone VHDX. The first save makes a read-only parent under `<Root>\clean\<VM ID>` and attaches a writable differencing disk. A reset verifies the baseline checksums and starts Windows on a fresh child. The child grows with guest writes. Keep its parent at the saved path.
+
+Saving an updated baseline temporarily needs space for another standalone image. Once the new baseline is attached, the helper releases the previous working disk and superseded Windows baseline. Existing `clean\<Name>-clean.vhdx` saves can still serve as parents. Save and restore shut down the VM as needed, start it again and wait for PowerShell Direct.
+
+If a disk switch is interrupted, repeat the same operation with `-Yes`. If retirement is interrupted, repeat `-Remove -VMId <GUID> -Yes` using the same name and root. Retirement also removes an exclusively attached disk that was moved outside the build folder. The source Windows ISO and unrelated build-directory files are retained.
 
 ## Steam account in the VM
 
@@ -59,7 +86,9 @@ All from PowerShell in the rig folder. Every script takes `-Name` (default `Rats
 | `build-vm.ps1`: "Hyper-V is not on" | see Before you start |
 | Access denied on any Hyper-V command | your user is not in "Hyper-V Administrators" yet (sign out and in after adding), or use an admin window |
 | VM sits at "Press any key to boot from CD" | open it (`open-vm.ps1`) and press a key; then wait as normal |
+| The VM loses DNS after the host restarts | run `windows\network-rules.ps1` to refresh the rules if the Hyper-V Default Switch gateway changed |
 | Game shows a black or blank window | `gpu-setup.ps1 -DriverOnly`; check the card in the VM: `vm-run.ps1 -Command "Get-CimInstance Win32_VideoController \| Select Name, Status"` |
+| VMConnect immediately shows “Video remoting was disconnected” in Enhanced Session | Open `vmconnect.exe localhost RatsTestRig /edit`. Close the small **Connect to RatsTestRig** display-settings dialog with its **X** to open the Basic Session console. Use **Clipboard > Type Clipboard Text** to paste text into the guest. This worked on the GPU-partitioned Windows 11 rig with KB5132061 and guest RDP disconnect reason 17. |
 | "GPU readback failed" message box | seen at 1024x768 while the Encyclopedia loaded; at 1920x1080 a mission ran fine |
 | Game crashes on mission load ("code 43") | the share is too small: `gpu-setup.ps1 -Share 0.3` |
 | PC freezes when the VM starts | the share is too big: `gpu-setup.ps1 -Share 0.25` or lower |
