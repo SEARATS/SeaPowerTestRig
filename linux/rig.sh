@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# R.A.T.S. Test Rig for Linux: puts BepInEx and Keel into Sea Power under Steam Proton, checks and undoes it.
-#   ./rig.sh status     what is installed, what is missing
-#   ./rig.sh install    BepInEx 5.4.23.2 (official zip, hash checked) + Keel's starter file
-#   ./rig.sh restore    takes both out again (your BepInEx folder is moved aside, not deleted)
-# Subscribe to Keel on the Workshop and start the game once before "install".
-# Steam's launch option cannot be set from outside while Steam runs; the script prints the line to paste.
+# Manage BepInEx and Keel for Sea Power under Steam Proton.
 set -euo pipefail
 
 APPID=1286220
@@ -19,7 +14,49 @@ LAUNCH_OPTION='WINEDLLOVERRIDES="winhttp=n,b" %command%'
 say()  { printf '%-14s %s\n' "$1" "$2"; }
 die()  { echo "rig: $*" >&2; exit 1; }
 
-[ "$(id -u)" -ne 0 ] || die "run as your own user, not root: Steam's files belong to you"
+usage() {
+    cat <<EOF
+Usage
+  ./linux/rig.sh <command>    From the repository root
+  rats-rig <command>          In the Ubuntu test VM
+
+Commands
+  status         Find Sea Power and the Keel Workshop item across Steam libraries.
+                 Report the loader, Keel starter and patcher, BepInEx log error
+                 count (when available), and Steam launch option.
+  install        Install BepInEx $BEPINEX_VER if needed, copy Keel's starter DLL,
+                 and set Sea Power's launch option. An existing loader is kept.
+  install-files  Install the same game files and leave Steam settings alone.
+                 The test VM runs this at game launch through its Proton profile.
+  launch-option  Set Sea Power's launch option on its own. This replaces the
+                 existing value with $LAUNCH_OPTION
+  restore        Remove Keel's starter and patcher and the loader files. Move
+                 the remaining BepInEx folder to BepInEx.rig-off-<timestamp>
+                 beside the game and clear Sea Power's launch option.
+  help           Show this guide. Also accepts -h, --help, or no arguments.
+
+Run game commands as the Linux user who runs Steam. To prepare Steam, install
+Sea Power, subscribe to Keel in the Workshop, and start the game once.
+Exit Steam before changing launch options. With Steam open, the script prints
+the manual Steam Properties steps. Automatic changes use python3 and save each
+Steam account's original settings alongside localconfig.vdf as localconfig.vdf.rig-bak.
+
+The installer downloads BepInEx with curl. To use a local ZIP, set
+RIG_BEPINEX_ARCHIVE to its path. Both sources use the same SHA-256 check.
+Extraction requires unzip, bsdtar, or python3.
+
+Examples
+  ./linux/rig.sh status
+  ./linux/rig.sh install
+  RIG_BEPINEX_ARCHIVE="/path/to/$BEPINEX_ZIP" ./linux/rig.sh install-files
+  rats-rig --help
+EOF
+}
+
+run_as_steam_user() {
+    (( EUID != 0 )) || die "run as your own user, not root: Steam's files belong to you"
+    "$@"
+}
 
 # Steam lives in one of these, depending on the distro and on Flatpak
 steam_roots() {
@@ -95,7 +132,11 @@ cmd_install() {
         RIG_TMP=$(mktemp -d)
         trap 'rm -rf "$RIG_TMP"' EXIT
         say "BepInEx" "downloading $BEPINEX_ZIP"
-        curl -fsSL "$BEPINEX_URL" -o "$RIG_TMP/$BEPINEX_ZIP"
+        if [ -n "${RIG_BEPINEX_ARCHIVE:-}" ]; then
+            cp -- "$RIG_BEPINEX_ARCHIVE" "$RIG_TMP/$BEPINEX_ZIP"
+        else
+            curl -fsSL "$BEPINEX_URL" -o "$RIG_TMP/$BEPINEX_ZIP"
+        fi
         echo "$BEPINEX_SHA256  $RIG_TMP/$BEPINEX_ZIP" | sha256sum -c --quiet - || die "BepInEx download does not match the pinned hash: nothing installed"
         ls -A "$GAME" | sort > "$RIG_TMP/before"
         unzip_to "$RIG_TMP/$BEPINEX_ZIP" "$GAME"
@@ -149,10 +190,18 @@ set_launch_option() {
     python3 -I "$(dirname "$(readlink -f "$0")")/launch_option.py" "$mode" $(steam_roots)
 }
 
-case "${1:-status}" in
-    status)  cmd_status ;;
-    install) cmd_install; echo; set_launch_option set || true ;;
-    restore) cmd_restore; set_launch_option unset || true ;;
-    launch-option) set_launch_option set ;;
-    *) die "usage: $0 status|install|restore|launch-option" ;;
+if (( $# > 1 )); then
+    printf 'rig: expected one command, got %d arguments\n\n' "$#" >&2
+    usage >&2
+    exit 2
+fi
+
+case "${1-help}" in
+    help|-h|--help) usage ;;
+    status)  run_as_steam_user cmd_status ;;
+    install) run_as_steam_user cmd_install; echo; set_launch_option set || true ;;
+    install-files) run_as_steam_user cmd_install ;;
+    restore) run_as_steam_user cmd_restore; set_launch_option unset || true ;;
+    launch-option) run_as_steam_user set_launch_option set ;;
+    *) printf 'rig: unknown command "%s"\n\n' "$1" >&2; usage >&2; exit 2 ;;
 esac
