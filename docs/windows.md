@@ -4,14 +4,15 @@ A Hyper-V Windows 11 VM with a share of your graphics card. Built and set up by 
 
 ## Before you start
 
-| What | Why |
+| Requirement | Details |
 |---|---|
-| Windows 10/11 **Pro, Enterprise or Education** | Home has no Hyper-V |
-| Hyper-V on | admin PowerShell: `Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All`, restart |
-| Your user in "Hyper-V Administrators" | admin PowerShell: `Add-LocalGroupMember -Group "Hyper-V Administrators" -Member $env:USERNAME`, sign out and in. Or run every script from an admin window |
-| A Windows 11 ISO | [Microsoft's download page](https://www.microsoft.com/software-download/windows11), "Download Windows 11 Disk Image (ISO)" |
-| About 16 GB RAM free for a 12 GB VM, 150 GB disk | the game wants it; `-Memory 10GB` / `-Disk 100GB` to go smaller |
-| A recent NVIDIA, AMD or Intel graphics driver | GPU sharing copies it into the VM |
+| Windows host | Windows 10 or 11 Pro, Enterprise or Education with 64-bit Windows PowerShell 5.1 or higher. |
+| System Performance | Minimum host sizing for one rig (planning estimate).<br>**CPU** — 6-core x64 processor in the Core i5-8600K or Ryzen 5 2600X class or faster, with SLAT and hardware virtualization enabled in firmware.<br>**RAM** — 24 GiB installed, budgeting 16 GiB for the Windows guest and 8 GiB for the host and Hyper-V.<br>**GPU** — Hyper-V-partitionable GPU. The guest needs DirectX 11 graphics at GTX 1650 or RX 480 performance with 4 GB of usable VRAM. Budget 16 GB of host VRAM for the default 25% share and verify what the driver exposes.<br>**Disk space** — Budget 175 GiB free on the build drive after downloading the Windows ISO. This allows the default 150 GiB VHDX to grow alongside the VM files. A clean copy needs additional space equal to the VHDX file size when saved. [Hyper-V hardware requirements](https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/host-hardware-requirements) · [Sea Power requirements](https://store.steampowered.com/app/1286220/Sea_Power__Naval_Combat_in_the_Missile_Age/) |
+| Hyper-V | In an administrator PowerShell window, run `Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All`, then restart Windows. |
+| Hyper-V permissions | In an administrator PowerShell window, run `Add-LocalGroupMember -SID S-1-5-32-578 -Member $env:USERNAME` to add your account to **Hyper-V Administrators**. Sign out of Windows and back in. You can also run the scripts from an elevated PowerShell window. |
+| GPU driver | Install a recent NVIDIA, AMD or Intel display driver that supports GPU partitioning. Setup copies the matching driver files into the guest. |
+| VM allocation | The builder defaults to 6 vCPUs, 12 GiB of static RAM and a dynamically growing 150 GiB VHDX. Pass `-Memory 16GB` to `windows\setup.ps1` or `windows\build-vm.ps1` to meet Sea Power's published RAM minimum. Use `-Disk 100GB` for a smaller virtual disk. |
+| Installation media | Download an English x64 Windows 11 ISO containing Windows 11 Pro. Choose **Download Windows 11 Disk Image (ISO)** on [Microsoft's download page](https://www.microsoft.com/software-download/windows11). |
 
 ## Steps
 
@@ -57,7 +58,7 @@ All from PowerShell in the rig folder. Every script takes `-Name` (default `Rats
 | Seen | Fix |
 |---|---|
 | `build-vm.ps1`: "Hyper-V is not on" | see Before you start |
-| Access denied on any Hyper-V command | your user is not in "Hyper-V Administrators" yet (sign out and in after adding), or use an admin window |
+| Access denied on any Hyper-V command | your user is not in "Hyper-V Administrators" yet (sign out and in after adding), or use an admin window. If not added to the group, run in admin Powershell: `Add-LocalGroupMember -SID S-1-5-32-578 -Member $env:USERNAME`, then sign out and in.|
 | VM sits at "Press any key to boot from CD" | open it (`open-vm.ps1`) and press a key; then wait as normal |
 | Game shows a black or blank window | `gpu-setup.ps1 -DriverOnly`; check the card in the VM: `vm-run.ps1 -Command "Get-CimInstance Win32_VideoController \| Select Name, Status"` |
 | "GPU readback failed" message box | seen at 1024x768 while the Encyclopedia loaded; at 1920x1080 a mission ran fine |
