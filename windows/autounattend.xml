@@ -48,7 +48,7 @@
     </component>
     <component name="Microsoft-Windows-Deployment" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
       <RunSynchronous>
-        <!-- allow finishing setup without a network or Microsoft account -->
+        <!-- Offline setup fallback for Windows builds that honor BypassNRO. -->
         <RunSynchronousCommand wcm:action="add"><Order>1</Order><Path>reg add HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE /v BypassNRO /t REG_DWORD /d 1 /f</Path></RunSynchronousCommand>
       </RunSynchronous>
     </component>
@@ -85,9 +85,8 @@
         <LogonCount>9999</LogonCount>
       </AutoLogon>
       <FirstLogonCommands>
-        <SynchronousCommand wcm:action="add"><Order>1</Order><CommandLine>powercfg /change monitor-timeout-ac 0</CommandLine></SynchronousCommand>
-        <SynchronousCommand wcm:action="add"><Order>2</Order><CommandLine>powercfg /change standby-timeout-ac 0</CommandLine></SynchronousCommand>
-        <SynchronousCommand wcm:action="add"><Order>3</Order><CommandLine>cmd /c echo ready &gt; C:\rig-ready.txt</CommandLine></SynchronousCommand>
+        <!-- Per Microsoft, SynchronousCommand now works identically to AsynchronousCommand, hence the need to concatenate multiple commands into one -->
+        <SynchronousCommand wcm:action="add"><Order>1</Order><CommandLine>cmd /c "powercfg /change monitor-timeout-ac 0 &amp;&amp; powercfg /change standby-timeout-ac 0 &amp;&amp; echo ready &gt; C:\rig-ready.txt"</CommandLine></SynchronousCommand>
       </FirstLogonCommands>
     </component>
   </settings>

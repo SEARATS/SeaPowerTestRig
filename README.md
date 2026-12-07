@@ -22,7 +22,7 @@ Build a Windows or Ubuntu test VM on a Windows Hyper-V host, or add the R.A.T.S.
 
 - For an existing Linux Steam installation, `linux/rig.sh` installs BepInEx and the Keel starter, sets the Proton launch option, reports installation status, and can undo the setup.
 - Both VMs have internet access and restrict private-network traffic by default. The Ubuntu rig allows SSH from the host gateway. The Windows guest builder offers `-AllowLan` to skip its LAN restrictions.
-- Both VM workflows can restore a clean disk between tests. The Ubuntu rig runs on a differencing VHDX and resets by attaching a fresh child of the saved baseline and restoring its matching tester credential.
+- Both Hyper-V rigs save the guest disk and its matching tester credential together. A reset attaches a fresh differencing VHDX backed by the saved disk and restores the saved credential.
 - A shared [mission checklist and report format](docs/testing.md) for comparing results across rigs.
 - Windows guest controls for launching the game, taking screenshots, sending clicks and running a test mission. [Game driver](windows/driver/) · [Step-by-step testing guide for people and AI agents](docs/agent-testing.md)
 
@@ -30,7 +30,7 @@ Build a Windows or Ubuntu test VM on a Windows Hyper-V host, or add the R.A.T.S.
 
 | Setup | What you need | Steps |
 |---|---|---|
-| Windows host, Windows guest | Windows 10/11 Pro, Enterprise or Education with Hyper-V, a GPU and driver that support GPU-P, and an English x64 ISO containing Windows 11 Pro. | [Windows VM](docs/windows.md) |
+| Windows host, Windows guest | Windows 10/11 Pro, Enterprise or Education with Hyper-V, a GPU and host driver that support GPU-P with the Windows 11 guest, and an English x64 ISO containing Windows 11 Pro. | [Windows VM](docs/windows.md) |
 | Windows host, Ubuntu guest | Windows 10/11 Pro with Hyper-V and the Default Switch, a partitionable NVIDIA or AMD GPU with matching driver libraries, WSL2 with Ubuntu for media preparation, Windows OpenSSH Client, and the Ubuntu 26.04.1 Desktop amd64 ISO. Client GPU-P is experimental. Windows 11 hosts and AMD GPUs still need hardware validation for this guest. | [Ubuntu VM and host prerequisites](docs/linux-vm.md) |
 | Existing Linux installation | Steam (native or Flatpak), Proton, Sea Power installed, and the Keel Workshop item downloaded. | [Linux mod setup](docs/linux.md) |
 

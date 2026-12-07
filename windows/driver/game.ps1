@@ -94,7 +94,7 @@ function Click-VersionQuestion([datetime]$since, [int]$max) {
                      $_.LastWriteTime -gt $since -and (Select-String -Path $_.FullName -SimpleMatch 'ExecuteLoadScreen completed' -Quiet) })) } $max
     if ((Get-Item $Log).LastWriteTime -gt $since -and (LogHas $skipped) -and -not (LogHas $marker)) { "version question skipped by Keel (VersionQuestion)"; return }
     if (-not ((Get-Item $Log).LastWriteTime -gt $since -and (LogHas $marker))) { "no version question this start"; return }
-    Start-Sleep 1.5
+    Start-Sleep -Milliseconds 1500
     # A picture of the dialog BEFORE it is clicked away: what it shows is often a test row (Keel's list, the top bar
     # "MESSAGE · R.A.T.S. KEEL"); the log line only proves it was up.
     # The game may not be in front (someone was in another window when it opened): bring it forward first, else g.ps1 sends nothing
@@ -171,7 +171,7 @@ switch ($cmd) {
     $f = Get-ChildItem $Logs -Filter '*session*.html' | Sort LastWriteTime | Select -Last 1
     $before = @(Select-String -Path $f.FullName -SimpleMatch 'ExecuteLoadScreen completed').Count
     & $g click 96 134;  Start-Sleep 2       # SCENARIOS
-    & $g click 150 242; Start-Sleep 1.5     # Intro Scenarios
+    & $g click 150 242; Start-Sleep -Milliseconds 1500     # Intro Scenarios
     & $g click 394 270; Start-Sleep 1       # 01 Red Sea Breakout
     & $g click 555 999                      # Play
     Wait-Until { LogHas "Roster for mission 'missions/intro" } 150
@@ -183,8 +183,8 @@ switch ($cmd) {
     'mission running (paused)'
   }
   'leave-mission' {
-    & $g click 40 10; Start-Sleep 0.4      # the map's title bar: takes keyboard focus back from a mod window, clicks nothing
-    & $g key esc; Start-Sleep 1.2
+    & $g click 40 10; Start-Sleep -Milliseconds 400      # the map's title bar: takes keyboard focus back from a mod window, clicks nothing
+    & $g key esc; Start-Sleep -Milliseconds 1200
     # Pause menu: Exit is the LAST button, and mods add entries above it,
     # so find the lowest button in the column instead of clicking a fixed spot (622 is now Send Debug Report).
     $exitY = Find-LastButton 300 560 900     # x=300: left of the button text
@@ -196,8 +196,8 @@ switch ($cmd) {
     'back at the main menu (check with a shot)'
   }
   'leave-encyclopedia' {
-    & $g key esc; Start-Sleep 1.2
-    & $g click 380 402; Start-Sleep 1.5     # pause menu: Exit
+    & $g key esc; Start-Sleep -Milliseconds 1200
+    & $g click 380 402; Start-Sleep -Milliseconds 1500     # pause menu: Exit
     & $g click 1130 589                     # Confirm: Accept
     Start-Sleep 14
     'back at the main menu (check with a shot)'
