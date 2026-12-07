@@ -1,0 +1,13 @@
+[Unit]
+Description=Prepare the Sea Power Linux test rig
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=!/var/lib/rats/configured
+
+[Service]
+Type=oneshot
+ExecStart=/opt/rats/configure.sh
+TimeoutStartSec=90min
+
+[Install]
+WantedBy=multi-user.target
