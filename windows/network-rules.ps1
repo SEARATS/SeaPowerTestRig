@@ -1,8 +1,11 @@
 # Network rules of the Test Rig VM, set on its adapter from the host (the guest cannot change them):
 # internet yes; this PC and your home network no. Run again after any change to the VM's adapter.
-param([string]$Name = 'RatsTestRig')
+param([string]$Name = 'RatsTestRig', [switch]$AllowHostSsh)
 $ErrorActionPreference = 'Stop'
 $nic = Get-VMNetworkAdapter -VMName $Name
+if ($AllowHostSsh -and $nic.SwitchName -ne 'Default Switch') {
+    throw 'Host SSH requires the IPv4 gateway of the Default Switch.'
+}
 $gatewayIp = '172.16.0.0/12'
 if ($nic.SwitchName -eq 'Default Switch') {
     $gateway = @(Get-NetIPAddress -InterfaceAlias "vEthernet ($($nic.SwitchName))" -AddressFamily IPv4 |
@@ -25,6 +28,9 @@ Add-VMNetworkAdapterExtendedAcl -VMNetworkAdapter $nic -Action Allow -Direction 
 Add-VMNetworkAdapterExtendedAcl -VMNetworkAdapter $nic -Action Allow -Direction Outbound -RemoteIPAddress $gatewayIp -Protocol TCP -RemotePort 53 -Weight 101 -Stateful $true
 Add-VMNetworkAdapterExtendedAcl -VMNetworkAdapter $nic -Action Allow -Direction Outbound -RemoteIPAddress $gatewayIp -Protocol UDP -LocalPort 68 -RemotePort 67 -Weight 102
 Add-VMNetworkAdapterExtendedAcl -VMNetworkAdapter $nic -Action Allow -Direction Inbound -RemoteIPAddress $gatewayIp -Protocol UDP -LocalPort 68 -RemotePort 67 -Weight 103
+if ($AllowHostSsh) {
+    Add-VMNetworkAdapterExtendedAcl -VMNetworkAdapter $nic -Action Allow -Direction Inbound -RemoteIPAddress $gatewayIp -Protocol TCP -LocalPort 22 -Weight 110 -Stateful $true
+}
 # IPv6: off for this adapter's local ranges (the Default Switch hands out none that route, block the rest)
 Add-VMNetworkAdapterExtendedAcl -VMNetworkAdapter $nic -Action Deny -Direction Outbound -RemoteIPAddress 'fc00::/7' -Weight 20
 Add-VMNetworkAdapterExtendedAcl -VMNetworkAdapter $nic -Action Deny -Direction Outbound -RemoteIPAddress 'fe80::/10' -Weight 21
