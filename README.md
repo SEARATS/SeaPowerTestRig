@@ -1,41 +1,53 @@
 # Sea Power: R.A.T.S. Test Rig
 
-The same Sea Power test setup on every tester's PC: a Windows VM built by script, or one script for Linux, so mod tests stay away from your own game and give results we can compare.
+Build a Windows or Ubuntu test VM on a Windows Hyper-V host, or add the R.A.T.S. mod setup to an existing Linux Steam installation.
 
-| | |
+| Project | Details |
 |---|---|
-| Questions | [R.A.T.S. Discord](https://discord.gg/CzuHd4f8Yf): help, ideas, talk; the first place to ask |
+| Questions | Ask for help or share ideas on the [R.A.T.S. Discord](https://discord.gg/CzuHd4f8Yf). |
 | Version | `0.1.0` (unreleased) |
-| Game | Sea Power 0.9.3, the current main version; Windows rig built and run with Keel 0.8.0 (2026-11-26), Linux rig run in a Linux VM (2026-11-28) |
-| Needs | Windows: Windows 10/11 Pro, Enterprise or Education with Hyper-V, and working GPU partitioning for the host driver and Windows 11 guest. Linux: Steam with Proton |
-| Also needs | Your own copy of Sea Power on your own Steam account; [Keel](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459) |
+| Tested | Sea Power 0.9.3 and Keel 0.8.0 on the Windows rig (2026-11-26) and with Proton on Ubuntu 24.04 (2026-11-28). The Ubuntu 26.04.1 Hyper-V rig was also tested through a mission with Keel active on a Windows 10 Pro host with an RTX 3090. |
+| Game and mod | Use a Steam account with access to Sea Power and subscribe to [Keel in the Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459). |
 | Bug reports | [R.A.T.S. feedback board](https://hub.sewerlabs.dev/s/keel) |
-| Source | R.A.T.S. Source License, see `LICENSE` |
+| Source | [R.A.T.S. Source License](LICENSE) |
 
 ## What you get
 
-- Windows: a Hyper-V Windows 11 VM, installed unattended, with a share of your graphics card (GPU-P).
-- The VM reaches the internet only, not your home network or your PC (`-AllowLan` to change that).
-- Steam and the Visual C++ runtime installed in the VM by script; git, Python and .NET 8 with `-Dev`.
-- A Windows disk baseline and matching tester credential. After a mod test, the VM can start on a fresh differencing VHDX.
-- Linux: `rig.sh` puts BepInEx (official zip, hash checked) and Keel into the game under Proton, checks it, undoes it.
-- A short test checklist and report format, so results from different PCs line up ([docs/testing.md](docs/testing.md)).
-- A game driver for the VM (`windows\driver\`: start, Ignore the version question, screenshots, clicks, a test mission) and a step-by-step guide that people and AI agents (Claude, Codex) follow: [docs/agent-testing.md](docs/agent-testing.md).
+- Your choice of two unattended Hyper-V guests. Both use GPU partitioning (GPU-P) to share a physical graphics card with Windows.
+
+  - **Windows:** Windows 11 Pro with Steam and the Visual C++ runtime. After signing in to Steam and downloading Sea Power and Keel, run `KeelSetup.exe` from the Workshop item. For Git, Python and the .NET 8 SDK, run `windows\install-guest.ps1 -Dev` on the host.
+  - **Linux:** Ubuntu 26.04.1 Desktop LTS with a 25% GPU-P share. On first boot, the rig sets up the guest graphics driver, installs Steam and GE-Proton, configures Proton for Sea Power, and caches a verified BepInEx archive. After Ubuntu reboots, Steam opens for sign-in.
+
+    Install Sea Power and subscribe to Keel. Once both downloads finish, launch the game from Steam. Its Proton profile installs BepInEx if needed and copies the Keel starter into the game's plugins folder. Enable Keel in the game's **Mods** menu, then quit and relaunch from Steam.
+
+- For an existing Linux Steam installation, `linux/rig.sh` installs BepInEx and the Keel starter, sets the Proton launch option, reports installation status, and can undo the setup.
+- Both VMs have internet access and restrict private-network traffic by default. The Ubuntu rig allows SSH from the host gateway. The Windows guest builder offers `-AllowLan` to skip its LAN restrictions.
+- Both Hyper-V rigs save the guest disk and its matching tester credential together. A reset attaches a fresh differencing VHDX backed by the saved disk and restores the saved credential.
+- A shared [mission checklist and report format](docs/testing.md) for comparing results across rigs.
+- Windows guest controls for launching the game, taking screenshots, sending clicks and running a test mission. [Game driver](windows/driver/) · [Step-by-step testing guide for people and AI agents](docs/agent-testing.md)
 
 ## Install
 
-| Your PC | Steps |
-|---|---|
-| Windows | [docs/windows.md](docs/windows.md): about 1 hour, most of it waiting |
-| Linux | [docs/linux.md](docs/linux.md): about 5 minutes |
+| Setup | What you need | Steps |
+|---|---|---|
+| Windows host, Windows guest | Windows 10/11 Pro, Enterprise or Education with Hyper-V, a GPU and host driver that support GPU-P with the Windows 11 guest, and an English x64 ISO containing Windows 11 Pro. | [Windows VM](docs/windows.md) |
+| Windows host, Ubuntu guest | Windows 10/11 Pro with Hyper-V and the Default Switch, a partitionable NVIDIA or AMD GPU with matching driver libraries, WSL2 with Ubuntu for media preparation, Windows OpenSSH Client, and the Ubuntu 26.04.1 Desktop amd64 ISO. Client GPU-P is experimental. Windows 11 hosts and AMD GPUs still need hardware validation for this guest. | [Ubuntu VM and host prerequisites](docs/linux-vm.md) |
+| Existing Linux installation | Steam (native or Flatpak), Proton, Sea Power installed, and the Keel Workshop item downloaded. | [Linux mod setup](docs/linux.md) |
 
-Short Windows version: one command in this folder; it checks Hyper-V and your rights first and says what to fix:
+For a **Windows guest**, run this from the repository root in Windows PowerShell with the path to your ISO.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File windows\setup.ps1 -Iso C:\path\to\Win11.iso
+powershell.exe -ExecutionPolicy Bypass -File .\windows\setup.ps1 -Iso 'C:\path\to\Win11.iso'
 ```
 
-Short Linux version (Steam closed, so the script can set the launch option):
+For an **Ubuntu guest**, install the host tools listed in the Ubuntu VM guide, then run this from the repository root in Windows PowerShell. `-WaitForSteam` reports when the Steam sign-in window is visible on the guest desktop. Open it with `vmconnect.exe localhost RatsLinuxRig`.
+
+```powershell
+$iso = Join-Path $env:USERPROFILE 'Downloads\ubuntu-26.04.1-desktop-amd64.iso'
+.\linux\hyper-v\build-vm.ps1 -Iso $iso -WaitForSteam
+```
+
+For an **existing Linux Steam installation**, follow the Linux guide to prepare the game and Workshop files. Exit the game and Steam so the script can update Sea Power's launch option, then run these commands as your Steam user from the repository root.
 
 ```bash
 ./linux/rig.sh status
@@ -44,11 +56,11 @@ Short Linux version (Steam closed, so the script can set the launch option):
 
 ## Keep in mind
 
-- One Sea Power copy plays on one PC at a time: while the VM runs the game on your account, you cannot play it at the same time.
-- Windows in the VM runs unactivated (a watermark); Microsoft's terms want a licence for it.
-- Keep no secrets in the VM: no password manager, no mail, no personal Steam login you would not want in a test machine.
+- To play Sea Power on the host and in the VM at the same time, use two Steam accounts with two available copies of the game. A Steam Family can share one copy for play at different times. [Steam Families FAQ](https://help.steampowered.com/en/faqs/view/054C-3167-DD7F-49D4)
+- The Windows installer uses a generic setup key to select Windows 11 Pro. You are responsible for licensing and activating the Windows guest under the terms that apply to you. [Microsoft License Terms](https://www.microsoft.com/useterms)
+- Keep personal mail, password managers and unrelated credentials off the test VM. Use a Steam account you are comfortable using for mod tests.
 
 ## Credits and license
 
-- BepInEx (LGPL-2.1) is downloaded from its own GitHub release, never shipped here.
-- R.A.T.S. Source License, see `LICENSE`.
+- The Linux rig uses the official BepInEx 5.4.23.2 Windows x64 archive and verifies its SHA-256. The Ubuntu VM caches that archive during first boot. The BepInEx project license at this release is MIT. [Release](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.2) · [License at v5.4.23.2](https://github.com/BepInEx/BepInEx/blob/v5.4.23.2/LICENSE)
+- This repository uses the [R.A.T.S. Source License](LICENSE).

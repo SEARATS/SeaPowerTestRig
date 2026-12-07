@@ -7,6 +7,7 @@
 - Windows rigs reset using a differencing VHDX and the saved tester credential. Full retirement removes the VM, its disks, baselines and host credentials.
 - Windows: `vm-desktop.ps1` runs a command on the VM's desktop.
 - Windows: `setup.ps1` does the whole rig in one command and checks Hyper-V, rights and graphics card first.
+- Ubuntu Hyper-V rigs now reset with a differencing VHDX. Full retirement includes saved baselines and credentials.
 - Linux: `rig.sh` sets and removes the Steam launch option itself while Steam is closed.
 - Linux: `rig.sh` installs, checks and undoes BepInEx (hash checked) and Keel's starter file under Proton.
 - Test checklist and report format for testers.
