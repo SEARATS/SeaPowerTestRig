@@ -1,49 +1,49 @@
 # Testing Sea Power mods with the rig - for people and for AI agents (Claude, Codex ...)
 
-How a change to a Sea Power mod is tested, from a fresh rig to a written result. Written so an AI agent can follow it step by step
-without asking; people can follow it the same way. Each mod's repo adds its own part (its build, offline checks and log lines):
-Keel's is `docs/how-to-test.md` in [SEARATS/RatsSeaPowerKeel](https://github.com/SEARATS/RatsSeaPowerKeel).
+Run each mod test plan on **both Hyper-V guests**, Windows 11 Pro (`RatsTestRig`) and Ubuntu Desktop with Proton (`RatsLinuxRig`). Use the same mod build, game version, and mission on each so the results can be compared. With one copy of Sea Power, finish the run and exit the game in one guest before starting it in the other. [Shared mission checklist](testing.md)
+
+Each mod's repo supplies its build steps, offline checks, and expected log lines. [Keel's testing guide](https://github.com/SEARATS/RatsSeaPowerKeel/blob/main/docs/how-to-test.md)
 
 ## Ground rules
 
-- **Never test in the game you play.** Every game test runs in the rig: the Windows VM, or on Linux a second user with
-  `linux/rig.sh`. Your own install stays untouched.
-- **Rounds, not single changes**: implement everything, run the mod's offline checks until green, write one test plan, run it in
-  one game session, write down every finding, fix them all, then the next round. A game start costs about a minute, a mission two more.
+- **Keep tests inside the two VMs.** Use the Steam installation in each guest.
+- **Work in rounds.** Implement the changes, run the mod's offline checks until green, and write one test plan. Run it in each guest, record findings from both, and then fix them before the next round.
 - **Count the game starts first.** A plan is written per game start (A, B, C ...), not per feature: everything one running game
   can show is checked in that game. Prepare with the game closed so the start already shows what a row needs.
 - **No retry starts**: a row that fails is written down as seen; the fixes come after the whole plan.
 - **Agents**: no game start, click or key press on a person's own PC without their OK in that moment. Inside the VM, the person's
   "test on your own" is the OK for the whole plan. Never type a person's passwords or Steam login; they sign in themselves.
 - **No secrets in the VM**: no tokens, no SSH keys, no personal mail or Steam login you would not want there.
-- **Other authors' mods are untrusted**: test them only in the VM, then put the clean copy back (`windows\clean-copy.ps1 -Yes`).
+- **Other authors' mods are untrusted.** Test them only inside the VMs. After collecting results, restore each guest's own clean copy.
 
-## 1. Set up the rig (once)
+## 1. Set up both VMs (once)
 
-| Step | How |
-|---|---|
-| Windows VM | `powershell -ExecutionPolicy Bypass -File windows\setup.ps1 -Iso <Win11.iso>`: checks, VM, Windows, graphics card, Steam; about an hour ([windows.md](windows.md)) |
-| Dev tools in the VM | `windows\install-guest.ps1 -Dev`: git, Python, .NET 8 |
-| Steam in the VM | the person signs in (a second Steam account with Family Sharing keeps their PC's Steam signed in), installs Sea Power, subscribes to Keel |
-| Clean copy | `windows\clean-copy.ps1 -Save -Yes` once Steam, the game and Keel are in. Saves the disk and tester credential together |
-| Linux | `linux/rig.sh status / install / restore` ([linux.md](linux.md)); best as a second Linux user with its own Steam; screensaver and screen lock off |
+Run the host commands from the repository root in Windows PowerShell. Substitute the path to each OS installer for the example ISO path.
 
-From the host PC: `windows\vm-run.ps1 -Command "..."` runs a command in the VM (PowerShell Direct), `windows\vm-desktop.ps1 -Command "..."`
-runs it on the signed-in desktop (everything that needs Steam or the game). `windows\open-vm.ps1` shows the VM's screen.
+| Step | Windows guest | Ubuntu guest |
+|---|---|---|
+| Build on the host | `powershell.exe -ExecutionPolicy Bypass -File .\windows\setup.ps1 -Iso 'C:\ISO\Win11.iso'`. For optional Git, Python, and .NET 8 tools, run `.\windows\install-guest.ps1 -Dev`. [Windows VM guide](windows.md) | Prepare WSL2 as described in the guide, then run `.\linux\hyper-v\build-vm.ps1 -Iso 'C:\ISO\ubuntu-26.04.1-desktop-amd64.iso' -WaitForSteam`. [Ubuntu VM guide](linux-vm.md) |
+| Set up Keel in the guest | After Steam downloads Sea Power and Keel, run `KeelSetup.exe` from Keel's Workshop folder. Enable Keel in the game's Mods menu and restart. | Launch from Steam to let the rig's Proton profile install BepInEx and the Keel starter. Enable Keel in Mods, quit, and relaunch from Steam. Run `rats-rig status` in an Ubuntu terminal to check the installation. |
+| Save a clean copy from the host | Shut down Windows and run `.\windows\clean-copy.ps1 -Save -Yes`. The helper restarts the VM. | Shut down Ubuntu and run `.\linux\hyper-v\clean-copy.ps1 -Save -Yes`. Use `Start-VM RatsLinuxRig` when ready to test. |
+
+The tester signs in to Steam personally in each guest, installs Sea Power, and subscribes to Keel. Before saving each baseline, open Keel's report with **Ctrl+Shift+K** and confirm that Keel is running.
 
 ## 2. Before a game start
 
 - The mod's offline checks are green (its repo says which).
-- **Test plan**: a table `# / Check / Pass when`, plus *Before* (setup), *After* (put back) and the number of game starts. Every
+- **Test plan**: a table `# / Check / Pass when / Windows result / Ubuntu result`, plus *Before* (setup), *After* (put back), and the number of game starts per guest. Every
   change of the round gets a row; each row names a mission that can reach it (a submarine row needs a submarine mission).
   Pass-when texts use the mod's own words. Plans and records stay out of the mod's public repo.
-- **Put the build in**, game closed: copy the built files over the mod's Workshop folder in the VM
-  (`steamapps\workshop\content\1286220\<item id>`) or its `StreamingAssets` folder; keep a copy of what you replace.
+- **Deploy the same build to both guests.** With the game closed, use each guest's **SteamApps** desktop shortcut to find `workshop/content/1286220/<item id>` or the game's `StreamingAssets` folder, as specified by the mod. Keep a copy of what you replace.
 - Only the mods of the test switched on in Mods, plus Keel (and R.A.T.S. Rigging for R.A.T.S. code mods).
 
-## 3. Drive the game (inside the VM)
+## 3. Run the plan in each guest
 
-`windows\driver\` holds the driver; copy it into the VM and run it there (it moves the real mouse):
+Use the same pass criteria on both guests. Check Keel's report, exercise the mod in the planned mission, return to the main menu, and load a second mission. If the plan calls for a full playthrough, complete the mission on each guest and record how far each run reached. [Mission checklist](testing.md)
+
+### Windows guest
+
+Open the desktop from the host with `.\windows\open-vm.ps1`. Use `.\windows\vm-run.ps1 -Command "..."` for a guest shell command and `.\windows\vm-desktop.ps1 -Command "..."` for the signed-in desktop. Copy `windows\driver\` into the Windows VM and run its scripts there. They move the guest's mouse.
 
 | Command | Does |
 |---|---|
@@ -56,8 +56,19 @@ runs it on the signed-in desktop (everything that needs Steam or the game). `win
 | `g.ps1 burst NAME N MS -After 'Keel] ...'` | N frames MS apart once a log line shows (animations) |
 
 - The game folder is found through Steam; set `SEAPOWER_DIR` for a copy elsewhere.
-- **Watch the log, not the clock**: `<Sea Power>\BepInEx\LogOutput.log` is new at every start; only the file written by this
-  start counts. Match each line with its prefix (`Keel] ...`): logged changelogs can contain the same words.
+- The menu positions in the driver are for the 0.9.x menus at 16:9; after a game update check them on a shot first.
+
+### Ubuntu guest (Proton)
+
+Open the Ubuntu desktop from the host with `vmconnect.exe localhost RatsLinuxRig`. For sound, use `.\linux\hyper-v\open-vm.cmd`. Drive Steam and the game inside the VMConnect window. Keep the guest desktop awake during the run.
+
+Launch Sea Power from the guest's Steam Library. After changing mods, quit and relaunch from Steam so the rig's Proton profile is applied. From the settled main menu, use **Scenarios > Intro Scenarios > 01 Red Sea Breakout** for the shared smoke test, or select the mission in the mod's plan. Continue past the briefing and unpause to exercise the feature.
+
+For installation status and the last BepInEx error count, run `.\linux\hyper-v\guest.ps1 -Command 'rats-rig status'` from the host. The guest's **SteamApps** shortcut leads to `common/Sea Power/BepInEx/LogOutput.log`. If the loader or starter is missing, inspect `~/.local/share/rats/keel-install.log` inside Ubuntu. The Proton profile supplies the DLL override directly, so an unset Steam launch option alone does not indicate failure.
+
+### During either run
+
+- **Read the current guest's log.** Each game start creates a fresh `BepInEx/LogOutput.log` under that guest's Sea Power folder. Match each line with its prefix (`Keel] ...`) because logged changelogs can contain the same words.
 
 | Log line | Means |
 |---|---|
@@ -72,16 +83,13 @@ runs it on the signed-in desktop (everything that needs Steam or the game). `win
 - Never click main-menu entries by a fixed position: mods add entries. Find them on a fresh shot. Esc does not leave a menu page:
   click its Back.
 - Load missions only from a settled main menu; a load mid-mission or right after start can crash the game.
-- The menu positions in the driver are for the 0.9.x menus at 16:9; after a game update check them on a shot first.
 
 ## 4. Record and put back
 
-- Results: one row per check, GREEN / RED + what was seen (short, past tense), how many game starts were made.
-- Read `BepInEx\Keel-report.txt` (every mod's state, line 1 = game build), `Keel-log.txt` (with times), the error count (lines
-  starting `[Error` in `LogOutput.log`; Linux: `rig.sh status`).
-- Things only real play reaches (damage, late contacts, campaign ends): write "not run", never claim them.
+- For a rig release, record the host OS, GPU, guest OS, and actual outcome in `tests/results/vX.Y.Z.md`. [Release procedure](release-process.md)
+- For every check, fill in both guest columns with GREEN or RED and a short observation. If a guest is unavailable or a check could not run, enter **NOT RUN** for that guest and give the reason. Report game starts per guest.
+- Before restoring a guest, collect its `BepInEx/Keel-report.txt` (mod states and game build), `Keel-log.txt` (timestamps), and error count from the current `LogOutput.log`. On Ubuntu, `rats-rig status` also reports this count when the log exists.
+- Mark later events such as damage, late contacts, or campaign endings **NOT RUN** in any guest where you did not reach them.
 - A step this file or the plan got wrong is fixed in the same round.
-- Put back what you changed (mod list, configs, replaced files) with the game closed: a running game writes its own mod list
-  back when it closes. After other authors' mods: `windows\clean-copy.ps1 -Yes`.
-- Report in the PR or on the [R.A.T.S. feedback board](https://hub.sewerlabs.dev): rig (Windows VM / Linux), game version, mod
-  versions from Keel's report, the table. No screenshots with other people's names in them (Discord overlay, chats).
+- With the game closed, put back the mod list, configs, and replaced files. After testing other authors' mods, restore the saved baseline in each guest you used. On the host, run `.\windows\clean-copy.ps1 -Yes` for Windows. Shut down Ubuntu, run `.\linux\hyper-v\clean-copy.ps1 -Restore -Yes`, and start it with `Start-VM RatsLinuxRig` when needed.
+- Report the two guest columns together in the PR or on the feedback board, with the game and mod versions from each guest's Keel report. Crop out other people's names from screenshots. [R.A.T.S. feedback board](https://hub.sewerlabs.dev)

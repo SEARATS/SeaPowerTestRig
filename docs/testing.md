@@ -2,6 +2,8 @@
 
 The same checks on every PC, written down the same way, so results from different rigs line up.
 
+For the configurations tested and the outcomes of those runs, see the [test results for your rig version](../tests/results/).
+
 ## Before a test
 
 - Game on the current main version (Steam, public branch); the version is in the main menu's bottom corner.
@@ -15,7 +17,7 @@ The same checks on every PC, written down the same way, so results from differen
 |---|---|---|
 | 1 | Start | main menu comes up; Keel's card shows, no red or amber mark |
 | 2 | Keel report (Ctrl+Shift+K) | every mod of the test listed as running |
-| 3 | A mission | Scenarios > Intro Scenarios > 01 loads and runs a few minutes |
+| 3 | A mission | For a mod "smoke test", Scenarios > Intro Scenarios > 01 loads and runs a few minutes. For a full playthrough, play a scenario mission through to completion. |
 | 4 | The mod's own feature | what the mod's page says it does, seen in that mission |
 | 5 | Leave and load a second mission | no error box, game stays up |
 | 6 | Errors | count `[Error` lines in `BepInEx\LogOutput.log` (Linux: `./linux/rig.sh status`) |
