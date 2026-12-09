@@ -176,6 +176,8 @@ public static class IsoWriter {
                 if ($ownedVm) {
                     if ($ownedVm.State -ne 'Off') { Stop-VM -VM $ownedVm -TurnOff -Force }
                     Remove-VM -VM $ownedVm -Force
+                    . "$PSScriptRoot\..\hyper-v\network-task.ps1"
+                    Unregister-RigNetworkTask $ownedVm.Id
                 }
             }
 

@@ -12,9 +12,22 @@ $nic = Get-VMNetworkAdapter -VMName $Name
 $ip = $nic.IPAddresses | Where-Object { $_ -match '^\d+\.' } | Select-Object -First 1
 if (!$ip) {
     $mac = $nic.MacAddress -replace '(..)(?!$)','$1-'
-    $ip = Get-NetNeighbor -InterfaceAlias "vEthernet ($($nic.SwitchName))" -AddressFamily IPv4 |
-        Where-Object { $_.LinkLayerAddress -eq $mac -and $_.State -in 'Reachable','Stale','Delay','Probe','Permanent' } |
-        Select-Object -First 1 -ExpandProperty IPAddress
+    $neighbors = @(Get-NetNeighbor -InterfaceAlias "vEthernet ($($nic.SwitchName))" -AddressFamily IPv4 |
+        Where-Object { $_.LinkLayerAddress -eq $mac -and $_.State -in 'Reachable','Stale','Delay','Probe','Permanent' })
+    $addresses = @($neighbors | Select-Object -ExpandProperty IPAddress -Unique)
+    if ($addresses.Count -gt 1 -and $nic.SwitchName -eq 'Default Switch') {
+        # ICS can retain several permanent neighbors for one MAC after failed DHCP attempts.
+        # Match its current entry for the autoinstall hostname to this VM's adapter.
+        $leaseFile = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts.ics'
+        $leases = @(Select-String -LiteralPath $leaseFile -Pattern '^\s*([\d.]+)\s+rats-linux\.mshome\.net(?=\s|$)' -ErrorAction SilentlyContinue |
+            ForEach-Object { $_.Matches[0].Groups[1].Value } | Where-Object { $_ -in $addresses } | Select-Object -Unique)
+        if ($leases.Count -eq 1) { $addresses = $leases }
+    }
+    if ($addresses.Count -gt 1) {
+        $addresses = @($neighbors | Where-Object State -eq 'Reachable' | Select-Object -ExpandProperty IPAddress -Unique)
+        if ($addresses.Count -ne 1) { throw "Multiple possible addresses for $Name. Check its DHCP lease in VMConnect." }
+    }
+    if ($addresses.Count -eq 1) { $ip = $addresses[0] }
 }
 if (!$ip) { throw "No guest IPv4 address yet. Check the VMConnect console for $Name." }
 $dir = (Get-Item -LiteralPath (Join-Path $Root $Name)).FullName

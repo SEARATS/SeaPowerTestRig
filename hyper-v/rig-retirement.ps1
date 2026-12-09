@@ -113,6 +113,8 @@ function Invoke-RigRetirement($VM,[guid]$Id,$Name,$Dir,$Credential,$GeneratedIso
             if (!$hasReceipt) { Write-RigJson $receipt $plan }
             Remove-VM -VM $VM -Force
         }
+        . "$PSScriptRoot\network-task.ps1"
+        Unregister-RigNetworkTask $Id
         # If retirement is interrupted, a surviving child still needs its parent to validate its identity on retry.
         $orderedFiles = @($external,$switchChild,$plan.PreviousDisk) + $files.ToArray()
         foreach ($file in ($orderedFiles | Where-Object { $_ -and $files -contains $_ } | Select-Object -Unique)) {
