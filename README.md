@@ -5,11 +5,11 @@ Build a Windows or Ubuntu test VM on a Windows Hyper-V host, or add the R.A.T.S.
 | Project | Details |
 |---|---|
 | Questions | Ask for help or share ideas on the [R.A.T.S. Discord](https://discord.gg/CzuHd4f8Yf). |
-| Version | `0.1.0` (unreleased) |
-| Tested | Sea Power 0.9.3 and Keel 0.8.0 on the Windows rig (2026-11-26) and with Proton on Ubuntu 24.04 (2026-11-28). The Ubuntu 26.04.1 Hyper-V rig was also tested through a mission with Keel active on a Windows 10 Pro host with an RTX 3090. |
+| Latest release | [Release notes, downloads, and test results][latest-release] |
 | Game and mod | Use a Steam account with access to Sea Power and subscribe to [Keel in the Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459). |
 | Bug reports | [R.A.T.S. feedback board](https://hub.sewerlabs.dev/s/keel) |
 | Source | [R.A.T.S. Source License](LICENSE) |
+| For maintainers | [Release procedure](docs/release-process.md) |
 
 ## What you get
 
@@ -28,26 +28,30 @@ Build a Windows or Ubuntu test VM on a Windows Hyper-V host, or add the R.A.T.S.
 
 ## Install
 
+On the [latest release page][latest-release], open **Assets** and download **Source code (zip)** for a Windows Hyper-V host or **Source code (tar.gz)** for an existing Linux Steam installation. Both archives contain all three setups.
+
+Extract the whole archive, open a shell in the folder containing `README.md`, and follow the guide for your setup.
+
 | Setup | What you need | Steps |
 |---|---|---|
 | Windows host, Windows guest | Windows 10/11 Pro, Enterprise or Education with Hyper-V, a GPU and host driver that support GPU-P with the Windows 11 guest, and an English x64 ISO containing Windows 11 Pro. | [Windows VM](docs/windows.md) |
-| Windows host, Ubuntu guest | Windows 10/11 Pro with Hyper-V and the Default Switch, a partitionable NVIDIA or AMD GPU with matching driver libraries, WSL2 with Ubuntu for media preparation, Windows OpenSSH Client, and the Ubuntu 26.04.1 Desktop amd64 ISO. Client GPU-P is experimental. Windows 11 hosts and AMD GPUs still need hardware validation for this guest. | [Ubuntu VM and host prerequisites](docs/linux-vm.md) |
+| Windows host, Ubuntu guest | Windows 10/11 Pro with Hyper-V and the Default Switch, a partitionable NVIDIA or AMD GPU with matching driver libraries, WSL2 with Ubuntu for media preparation, Windows OpenSSH Client, and the Ubuntu 26.04.1 Desktop amd64 ISO. Client GPU-P is experimental. | [Ubuntu VM](docs/linux-vm.md) |
 | Existing Linux installation | Steam (native or Flatpak), Proton, Sea Power installed, and the Keel Workshop item downloaded. | [Linux mod setup](docs/linux.md) |
 
-For a **Windows guest**, run this from the repository root in Windows PowerShell with the path to your ISO.
+For a **Windows guest**, run this in Windows PowerShell with the path to your ISO.
 
 ```powershell
 powershell.exe -ExecutionPolicy Bypass -File .\windows\setup.ps1 -Iso 'C:\path\to\Win11.iso'
 ```
 
-For an **Ubuntu guest**, install the host tools listed in the Ubuntu VM guide, then run this from the repository root in Windows PowerShell. `-WaitForSteam` reports when the Steam sign-in window is visible on the guest desktop. Open it with `vmconnect.exe localhost RatsLinuxRig`.
+For an **Ubuntu guest**, install the host tools listed in the Ubuntu VM guide, then run this in Windows PowerShell. `-WaitForSteam` reports when the Steam sign-in window is visible on the guest desktop. Open it with `vmconnect.exe localhost RatsLinuxRig`.
 
 ```powershell
 $iso = Join-Path $env:USERPROFILE 'Downloads\ubuntu-26.04.1-desktop-amd64.iso'
 .\linux\hyper-v\build-vm.ps1 -Iso $iso -WaitForSteam
 ```
 
-For an **existing Linux Steam installation**, follow the Linux guide to prepare the game and Workshop files. Exit the game and Steam so the script can update Sea Power's launch option, then run these commands as your Steam user from the repository root.
+For an **existing Linux Steam installation**, follow the Linux guide to prepare the game and Workshop files. Exit the game and Steam so the script can update Sea Power's launch option, then run these commands as your Steam user.
 
 ```bash
 ./linux/rig.sh status
@@ -64,3 +68,5 @@ For an **existing Linux Steam installation**, follow the Linux guide to prepare 
 
 - The Linux rig uses the official BepInEx 5.4.23.2 Windows x64 archive and verifies its SHA-256. The Ubuntu VM caches that archive during first boot. The BepInEx project license at this release is MIT. [Release](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.2) · [License at v5.4.23.2](https://github.com/BepInEx/BepInEx/blob/v5.4.23.2/LICENSE)
 - This repository uses the [R.A.T.S. Source License](LICENSE).
+
+[latest-release]: https://github.com/SEARATS/SeaPowerTestRig/releases/latest

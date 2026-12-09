@@ -2,6 +2,8 @@
 
 A Hyper-V Windows 11 Pro VM for a Windows 10 or Windows 11 host. The scripts set up Windows and Steam, and you sign in to Steam yourself.
 
+For tested host and guest combinations, see the [test results for your rig version](../tests/results/).
+
 Microsoft supports running a Windows 11 guest in a Generation 2 VM with Secure Boot and vTPM. The scripts use `Get-VMPartitionableGpu` on hosts with the older Hyper-V module and `Get-VMHostPartitionableGpu` where available. A card listed on the host still needs a working driver inside the guest, especially when the host runs Windows 10 and the guest runs Windows 11. [Windows 11 VM requirements](https://learn.microsoft.com/en-us/windows/whats-new/windows-11-requirements), [Microsoft GPU-P support guidance](https://learn.microsoft.com/en-us/troubleshoot/windows-server/virtualization/troubleshoot-hyper-v-gpu-assignment-partitioning-passthrough-issues)
 
 ## Before you start
@@ -38,7 +40,7 @@ Use `windows\setup.ps1 -Iso <path to ISO> -PromptForPassword` to choose and conf
    - To obtain full Ctrl-C and Ctrl-V functionality, change the test user's password to something known via the `windows\change-guest-password.ps1` script, then switch to Enhanced Session Mode and provide the password.
    - New rigs set Basic Session to 1920 × 1080. To apply that setting to an existing rig, shut it down and run `Set-VMVideo -VMName RatsTestRig -ResolutionType Single -HorizontalResolution 1920 -VerticalResolution 1080` from the host before starting it again.
    - in the VM: start Steam, sign in, install Sea Power, subscribe to [Keel](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459).
-   - run `KeelSetup.exe` from Keel's Workshop folder (Keel's [install steps](https://github.com/struckl/SeaPowerKeel/blob/main/docs/install.md)).
+   - run `KeelSetup.exe` from Keel's Workshop folder (Keel's [install steps](https://github.com/SEARATS/RatsSeaPowerKeel/blob/main/docs/install.md)).
    - In the game, set the resolution to 1920 × 1080 in Options. In Mod Manager, enable Keel and the mods you want to test, then choose Accept > Restart.
    - new subscriptions must be ticked in the Mod Manager: a line written into `usersettings.ini` by hand is not enough.
 6. **Clean copy**: shut the VM down and run `windows\clean-copy.ps1 -Save -Yes`.
@@ -89,8 +91,8 @@ If a disk switch is interrupted, repeat the same operation with `-Yes`. If retir
 | VM sits at "Press any key to boot from CD" | open it (`open-vm.ps1`) and press a key; then wait as normal |
 | The VM loses DNS after the host restarts | run `windows\network-rules.ps1` to refresh the rules if the Hyper-V Default Switch gateway changed |
 | Game shows a black or blank window | `gpu-setup.ps1 -DriverOnly`; check the card in the VM: `vm-run.ps1 -Command "Get-CimInstance Win32_VideoController \| Select Name, Status"` |
-| VMConnect immediately shows “Video remoting was disconnected” in Enhanced Session | Open `vmconnect.exe localhost RatsTestRig /edit`. Close the small **Connect to RatsTestRig** display-settings dialog with its **X** to open the Basic Session console. Use **Clipboard > Type Clipboard Text** to paste text into the guest. This worked on the GPU-partitioned Windows 11 rig with KB5132061 and guest RDP disconnect reason 17. |
-| "GPU readback failed" message box | seen at 1024x768 while the Encyclopedia loaded; at 1920x1080 a mission ran fine |
+| VMConnect immediately shows “Video remoting was disconnected” in Enhanced Session | Open `vmconnect.exe localhost RatsTestRig /edit`. Close the small **Connect to RatsTestRig** display-settings dialog with its **X** to open the Basic Session console. Use **Clipboard > Type Clipboard Text** to paste text into the guest. |
+| "GPU readback failed" message box | Set the game resolution to 1920 × 1080 in Options. |
 | Game crashes on mission load ("code 43") | the share is too small: `gpu-setup.ps1 -Share 0.3` |
 | PC freezes when the VM starts | the share is too big: `gpu-setup.ps1 -Share 0.25` or lower |
 | `gpu-setup.ps1`: "no graphics card Hyper-V can share" | the card or driver has no GPU-P; the VM still runs, without 3D: not usable for the game |

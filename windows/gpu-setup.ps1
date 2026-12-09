@@ -6,8 +6,7 @@
 param(
     [string]$Name = 'RatsTestRig',
     [string]$Root = (Join-Path $HOME 'RatsTestRig'),
-    # share of the card for the VM: you keep using the PC meanwhile. 0.25 ran fine on an RTX 4070 Ti SUPER;
-    # 0.10 failed on mission loads, 0.5 crashed the host once. Stay between 0.2 and 0.35.
+    # Fraction of the host GPU allocated to the VM. Start at 0.25 and keep the share between 0.2 and 0.35.
     [ValidateRange(0.0, 1.0)][double]$Share = 0.25,
     # part of the card's name when the PC has more than one (e.g. 'NVIDIA', 'Radeon')
     [string]$Gpu = '',
@@ -67,7 +66,7 @@ if (-not $DriverOnly) {
     # each value as a part of what the card offers, so the same share works on any card
     $p = @{}
     foreach ($k in 'VRAM', 'Encode', 'Decode', 'Compute') {
-        # cards report 0..1000000000 per value, but some say "no limit" (UInt64 max, seen for Encode on an RTX 4070 Ti SUPER)
+        # Some drivers report "no limit" as UInt64 max. Cap it at the normal partition scale before multiplying.
         $max = [math]::Min([double]$candidate."MaxPartition$k", 1000000000)
         $p["MaxPartition$k"] = [uint64]($max * $Share)
         $p["OptimalPartition$k"] = [uint64]($max * $Share)

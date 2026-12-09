@@ -1,18 +1,24 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## v1.0.0 - 2026-12-08
 
-- Windows: Hyper-V VM built unattended by script, internet only, GPU sharing for any NVIDIA, AMD or Intel card.
-- Windows: Steam and the Visual C++ runtime installed in the VM by script; dev tools with `-Dev`.
-- Windows rigs reset using a differencing VHDX and the saved tester credential. Full retirement removes the VM, its disks, baselines and host credentials.
-- Windows: `vm-desktop.ps1` runs a command on the VM's desktop.
-- Windows: `setup.ps1` does the whole rig in one command and checks Hyper-V, rights and graphics card first.
-- Ubuntu Hyper-V rigs now reset with a differencing VHDX. Full retirement includes saved baselines and credentials.
-- Linux: `rig.sh` sets and removes the Steam launch option itself while Steam is closed.
-- Linux: `rig.sh` installs, checks and undoes BepInEx (hash checked) and Keel's starter file under Proton.
-- Test checklist and report format for testers.
-- Windows: game driver for the VM (`windows/driver`: start, version question, screenshots, input, test mission); finds the game through Steam, any screen size.
-- `docs/agent-testing.md`: the whole test round step by step, for people and AI agents.
-- Linux: run in a Linux VM (Ubuntu 24.04, Proton): install, status, restore and a game start with Keel work.
-- Linux: `restore` with Steam open now says to empty the launch option (it said to set it); the Steam check no longer matches other programs' command lines; a by-hand BepInEx's `changelog.txt` goes too.
-- Linux: texts say Keel, not R.A.T.S. Keel; docs warn that a screensaver stalls the game's start.
+### Windows and Ubuntu Hyper-V rigs
+
+- GPU partitioning on Windows client hosts is experimental for both Windows and Ubuntu guests.
+- `windows/setup.ps1` checks Hyper-V, permissions and GPU compatibility, then provisions a Windows 11 Pro guest with Steam and the Visual C++ runtime. GPU sharing requires a partitionable GPU and a compatible host driver. Use `windows/install-guest.ps1 -Dev` for optional development tools.
+- `linux/hyper-v/build-vm.ps1` provisions an Ubuntu 26.04.1 Desktop guest with GPU sharing, Steam and GE-Proton. The guest prepares the Sea Power Proton profile and caches a checksum-verified BepInEx archive before Steam sign-in.
+- Both rigs restrict private-network traffic by default. The Ubuntu guest allows SSH from the host gateway.
+- Both rigs can save the guest disk and matching tester credential, then reset to that baseline with a fresh differencing VHDX. Full retirement removes the VM, its disks, saved baselines and host credentials.
+
+### Existing Linux Steam installations
+
+- `linux/rig.sh` installs checksum-verified BepInEx and Keel's starter under Proton, reports their status, and can restore the installation. It sets or removes Sea Power's launch option while Steam is closed.
+- Steam detection ignores unrelated command lines. If Steam is open during restore, the script explains how to clear the launch option manually. Restore also removes the `changelog.txt` from a manual BepInEx install.
+- The Linux guide uses the Workshop name **Keel** and documents a screen lock or screensaver that can stall startup.
+
+### Testing tools and guides
+
+- The Windows game driver finds Sea Power through Steam, handles the version prompt, captures screenshots, sends input and opens a test mission across screen sizes. `windows/vm-desktop.ps1` runs commands on the guest desktop. [Testing guide for people and AI agents](docs/agent-testing.md)
+- All three setups share a mission checklist and report format. [Test checklist](docs/testing.md)
+
+[Tested configurations and results for v1.0.0](tests/results/v1.0.0.md)

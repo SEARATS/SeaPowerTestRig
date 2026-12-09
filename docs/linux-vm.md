@@ -2,7 +2,9 @@
 
 The builder creates a separate Generation 2 Ubuntu 26.04.1 Desktop VM named `RatsLinuxRig`. Windows keeps its graphics card and Hyper-V gives the guest a partition. VMConnect provides the screen, keyboard and mouse. Steam and a local copy of GE-Proton install before the tester signs in to Steam.
 
-GPU-P on Windows client editions is experimental. Microsoft's supported configurations use server hardware and specific drivers. The guest uses a Linux DirectX kernel module and Linux graphics libraries from the selected Windows GPU driver package. [Microsoft GPU support guidance](https://learn.microsoft.com/en-us/troubleshoot/windows-server/virtualization/troubleshoot-hyper-v-gpu-assignment-partitioning-passthrough-issues)
+For tested host and guest combinations, see the [test results for your rig version](../tests/results/).
+
+GPU-P on Windows Pro editions is experimental. Microsoft's supported configurations use Windows Server, server hardware, and specific drivers. The guest uses a Linux DirectX kernel module and Linux graphics libraries from the selected Windows GPU driver package. [Microsoft GPU support guidance](https://learn.microsoft.com/en-us/troubleshoot/windows-server/virtualization/troubleshoot-hyper-v-gpu-assignment-partitioning-passthrough-issues)
 
 ## Before you start
 
@@ -79,7 +81,7 @@ Use **Build directory** for the credentials, SSH keys and generated installer, a
 | Open the desktop with sound | With Ubuntu running and the desktop signed in, double-click **linux\hyper-v\open-vm.cmd** on Windows. It opens or reuses VMConnect and plays the guest's stereo output through the Windows audio device. Leave the launcher window open. Closing VMConnect or pressing **Ctrl+C** in the launcher stops the audio. |
 | Open the desktop only | `vmconnect.exe localhost RatsLinuxRig` |
 | Browse game and Workshop files | Double-click **SteamApps** on the Ubuntu desktop to open `/home/tester/.steam/debian-installation/steamapps`. After download, Sea Power is under `common/Sea Power` and its Workshop items are under `workshop/content/1286220`. |
-| Enter a password in VMConnect | Type it with the keyboard in Basic Session. Follow the "Change the Ubuntu password" task if the password is unknown or too complicated to type in. Microsoft documents **Clipboard > Type Clipboard Text** for Windows guests. Our testing showed it doesn't work for password inputs during login, but will work after. For shell commands, use the host's `guest.ps1` helper. [VMConnect clipboard support](https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/use-local-resources-virtual-machine-connection) |
+| Enter a password in VMConnect | Type the login password with the keyboard in Basic Session. Follow the "Change the Ubuntu password" task if the password is unknown or too complicated to type in. After sign-in, use **Clipboard > Type Clipboard Text** for ordinary text. For shell commands, use the host's `guest.ps1` helper. [VMConnect clipboard support](https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/use-local-resources-virtual-machine-connection) |
 | Start or shut down | `Start-VM RatsLinuxRig` on the host. Use Ubuntu's power menu to shut down cleanly. |
 | Open a guest shell | `.\linux\hyper-v\guest.ps1` from the host. SSH uses the per-build key and known-hosts file. The guest includes the `vim` editor. |
 | List rig commands | Run `rats-rig --help` in an Ubuntu terminal for commands and examples. |
@@ -101,12 +103,6 @@ If you previously changed the password inside Ubuntu with `passwd`, add `-Curren
 If the change is interrupted and `tester.xml.pending` exists, run `.\linux\hyper-v\change-guest-password.ps1 -Resume` with the same rig settings. It uses the encrypted password you already entered.
 
 Each baseline and its encrypted tester credential belong to the **same registered VM**. Run the helper as the Windows user who built it. For a custom rig, pass `-Name`. If you moved the configuration separately, pass the original `-Root`. Older builds without a recorded VM ID require the original configuration and build files together. Each save writes a standalone VHDX under `<build root>\clean\<VM ID>`. Subsequent saves flatten the working disk into a new baseline. A reset verifies the saved disk and credential checksums and attaches a small writable child. Older complete disk-and-password saves can also serve as parents. Keep the parent at its saved path while a child uses it. The helper supports one private boot disk with Hyper-V checkpoints disabled. If a disk switch is interrupted, shut down and repeat the same command with `-Yes`. If retirement is interrupted, repeat `-Remove -VMId <GUID> -Yes` with the original `-Root`. Removal includes an exclusively attached disk even when it was moved outside the build folder. The preview lists paths before deletion and the helper checks other registered VMs for references.
-
-## What has been tested
-
-On a Windows 10 Pro host with an Nvidia RTX 3090, used this build process to create a Linux guest VM with Ubuntu Desktop 26.04.01 LTS, Steam, and Proton all installed. Signed in to Steam in the Ubuntu guest and installed Sea Power. Deployed R.A.T.S. Keel via `rig.sh`, enabled it in the game's Mods menu, and played through a mission with Keel and a small sampling of other mods (e.g. ACID) active.
-
-Hardware testing on Windows 11 Pro hosts and AMD GPUs remains open. [Test checklist](testing.md)
 
 ## Troubleshooting
 

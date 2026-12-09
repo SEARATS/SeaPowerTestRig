@@ -4,6 +4,8 @@ Sea Power is a Windows game; on Linux it runs through Steam's Proton. `linux/rig
 
 To build a complete Ubuntu Desktop VM guest on a Windows Hyper-V host, see the [Linux VM guide](linux-vm.md).
 
+For Linux versions, Proton versions, and setup commands covered by testing, see the [test results for your rig version](../tests/results/).
+
 ## Before you start
 
 - Steam (native or Flatpak) with Sea Power installed; Proton picked in Steam if Sea Power does not start by itself.
@@ -43,4 +45,3 @@ For an existing Linux Steam installation, these options keep your test files sep
 
 - Keel's Mods menu *Restart* starts the game without the launch option on Linux: start it from Steam instead ([Keel issue 4](https://github.com/SEARATS/RatsSeaPowerKeel/issues/4)).
 - A screensaver or screen lock stalls the game at "Starting the game's web view" until the screen wakes up: switch it off for test runs (Xfce: `xfconf-query -c xfce4-screensaver -p /saver/enabled -n -t bool -s false`).
-- Run in the Linux test VM on 2026-11-28 (Ubuntu 24.04, Proton Experimental, Sea Power 0.9.3, Keel 0.8.0): status, install, restore and a game start all worked.
