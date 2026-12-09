@@ -35,8 +35,10 @@ Extract the whole archive, open a shell in the folder containing `README.md`, an
 | Setup | What you need | Steps |
 |---|---|---|
 | Windows host, Windows guest | Windows 10/11 Pro, Enterprise or Education with Hyper-V, a GPU and host driver that support GPU-P with the Windows 11 guest, and an English x64 ISO containing Windows 11 Pro. | [Windows VM](docs/windows.md) |
-| Windows host, Ubuntu guest | Windows 10/11 Pro with Hyper-V and the Default Switch, a partitionable NVIDIA or AMD GPU with matching driver libraries, WSL2 with Ubuntu for media preparation, Windows OpenSSH Client, and the Ubuntu 26.04.1 Desktop amd64 ISO. Client GPU-P is experimental. | [Ubuntu VM](docs/linux-vm.md) |
+| Windows host, Ubuntu guest | Windows 10/11 Pro with Hyper-V, a partitionable NVIDIA or AMD GPU with matching driver libraries, WSL2 with Ubuntu for media preparation, Windows OpenSSH Client, and the Ubuntu 26.04.1 Desktop amd64 ISO. Client GPU-P is experimental. | [Ubuntu VM](docs/linux-vm.md) |
 | Existing Linux installation | Steam (native or Flatpak), Proton, Sea Power installed, and the Keel Workshop item downloaded. | [Linux mod setup](docs/linux.md) |
+
+For either Hyper-V guest, run `.\hyper-v\setup-network.ps1` once in administrator PowerShell before building the VM. Windows keeps the rig's gateway fixed across restarts. Existing rigs can migrate without a rebuild. [Network setup and migration](docs/hyper-v-network.md)
 
 For a **Windows guest**, run this in Windows PowerShell with the path to your ISO.
 

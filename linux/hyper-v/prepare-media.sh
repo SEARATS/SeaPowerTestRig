@@ -31,7 +31,9 @@ read -r password
 password=${password%$'\r'}
 hash=$(printf '%s\n' "$password" | openssl passwd -6 -stdin)
 unset password
-sed -e "s|@@HASH@@|$hash|" -e "s|@@KEY@@|$(cat "$out/tester_key.pub")|" "$here/autoinstall.yaml" > "$stage/autoinstall.yaml"
+sed -e "s|@@HASH@@|$hash|" -e "s|@@KEY@@|$(cat "$out/tester_key.pub")|" \
+    -e "s|@@ADDRESS@@|$5|" -e "s|@@GATEWAY@@|$6|" -e "s|@@DNS@@|$7|" \
+    "$here/autoinstall.yaml" > "$stage/autoinstall.yaml"
 xorriso -osirrox on -indev "$iso" -extract /boot/grub/grub.cfg "$stage/grub.cfg" -extract /md5sum.txt "$stage/md5sum.txt"
 chmod u+w "$stage/grub.cfg" "$stage/md5sum.txt"
 sed -i -E 's/^set timeout=.*/set timeout=1/; s@(/casper/vmlinuz +)@\1autoinstall noprompt @' "$stage/grub.cfg"

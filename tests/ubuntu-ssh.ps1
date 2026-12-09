@@ -31,4 +31,8 @@ Assert-Address '192.0.2.11'
 $neighbors[0].State = 'Permanent'
 try { Assert-Address 'invalid'; throw 'Accepted ambiguous neighbors.' }
 catch { if ($_ -notmatch 'Multiple possible addresses') { throw } }
-'PASS guest-reported IP, unique neighbor, hostname and MAC match, reachable neighbor, and ambiguity.'
+$nic.SwitchName = 'SeaPowerTestRig'
+$nic | Add-Member NoteProperty Name 'SeaPowerTestRig 172.26.200.11'
+$nic.IPAddresses = @('192.0.2.10')
+Assert-Address '172.26.200.11'
+'PASS reserved static address, guest-reported IP, unique neighbor, hostname and MAC match, reachable neighbor, and ambiguity.'

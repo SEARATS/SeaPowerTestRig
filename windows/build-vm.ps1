@@ -11,7 +11,7 @@ param(
     # strings: "-File" hands "10GB" over as text, which a [long] parameter refuses
     [string]$Memory = '12GB',
     [string]$Disk = '150GB',
-    [string]$Switch = 'Default Switch',
+    [string]$Switch = 'SeaPowerTestRig',
     # off by default: the VM reaches the internet only, not your home network or this PC
     [switch]$AllowLan,
     [switch]$KeepFailedVM,
@@ -40,7 +40,11 @@ if (Test-Path -LiteralPath $Root -PathType Leaf) { throw "The VM root must be a 
 if ($Cores -lt 2 -or $memBytes -lt 8GB -or $diskBytes -lt 100GB) {
     throw 'Windows 11 VM + Sea Power game minimum requirements are at least 2 virtual CPUs, 8 GB RAM and a 100 GB disk.'
 }
-Get-VMSwitch -Name $Switch | Out-Null
+$fixedNetwork = $null
+if ($Switch -eq 'SeaPowerTestRig') {
+    . "$PSScriptRoot\..\hyper-v\rig-network.ps1"
+    $fixedNetwork = Get-RigNetwork
+} else { Get-VMSwitch -Name $Switch | Out-Null }
 if ([string]::IsNullOrWhiteSpace($Name) -or $Name -match '^[ .]|[ .]$|[\[\]]' -or
     $Name.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0) {
     throw 'Use a single Windows directory name without wildcard characters or leading or trailing spaces or dots.'
@@ -80,6 +84,19 @@ try {
     $credentialStarted = $true
     $credential | Export-Clixml -LiteralPath $credentialPath
 
+    $vhd = Join-Path $vmDir "$Name.vhdx"
+    $creationStarted = $true
+    $createdVm = New-VM -Name $Name -Generation 2 -MemoryStartupBytes $memBytes -Path $Root -NewVHDPath $vhd -NewVHDSizeBytes $diskBytes -SwitchName $Switch
+    $networkSetup = ''
+    if ($fixedNetwork) {
+        $address = Reserve-RigGuestAddress (Get-VMNetworkAdapter -VM $createdVm) $fixedNetwork 10
+        $networkSetup = @"
+<RunSynchronousCommand wcm:action="add">
+  <Order>2</Order>
+  <Path>powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "&amp; ([string](Get-Volume -FileSystemLabel UNATTEND).DriveLetter + ':\set-guest-network.ps1') '$address' '$($fixedNetwork.Gateway)' '$($fixedNetwork.DnsServers -join ',')'"</Path>
+</RunSynchronousCommand>
+"@
+    }
     # Answer file with this PC's time zone and keyboard, so the VM feels like the host
     $inputLocale = $null
     try {
@@ -91,7 +108,8 @@ try {
     $xml = (Get-Content (Join-Path $PSScriptRoot 'autounattend.xml') -Raw).
         Replace('@@TIMEZONE@@', (Get-TimeZone).Id).
         Replace('@@INPUTLOCALE@@', $inputLocale).
-        Replace('@@PASSWORD@@', [Security.SecurityElement]::Escape($pw))
+        Replace('@@PASSWORD@@', [Security.SecurityElement]::Escape($pw)).
+        Replace('<!-- RIG_NETWORK -->', $networkSetup)
     $pw = $null
     $stage = Join-Path $env:TEMP ("rig-unattend-" + [guid]::NewGuid().ToString('N'))
     # Answer-file DVD through Windows' own IMAPI2, so no extra tool is needed
@@ -109,6 +127,7 @@ public static class IsoWriter {
     New-Item -ItemType Directory $stage | Out-Null
     try {
         Set-Content (Join-Path $stage 'autounattend.xml') $xml -Encoding UTF8
+        if ($fixedNetwork) { Copy-Item -LiteralPath "$PSScriptRoot\set-guest-network.ps1" -Destination $stage }
         $xml = $null
         $fsi = New-Object -ComObject IMAPI2FS.MsftFileSystemImage
         $fsi.FileSystemsToCreate = 3   # ISO9660 + Joliet
@@ -117,12 +136,10 @@ public static class IsoWriter {
         [IsoWriter]::Write($fsi.CreateResultImage().ImageStream, $answerIso)
     } finally {
         Remove-Item -LiteralPath (Join-Path $stage 'autounattend.xml') -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath (Join-Path $stage 'set-guest-network.ps1') -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $stage -Force
     }
 
-    $vhd = Join-Path $vmDir "$Name.vhdx"
-    $creationStarted = $true
-    $createdVm = New-VM -Name $Name -Generation 2 -MemoryStartupBytes $memBytes -Path $Root -NewVHDPath $vhd -NewVHDSizeBytes $diskBytes -SwitchName $Switch
     @{VMId=$createdVm.Id.ToString(); SourceIso=$Iso} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $vmDir 'build-info.json') -Encoding UTF8
     # Checkpoints off: GPU sharing does not allow them; clean-copy.ps1 keeps a clean disk instead
     Set-VM -Name $Name -ProcessorCount $Cores -StaticMemory -AutomaticCheckpointsEnabled $false -CheckpointType Disabled `
@@ -176,8 +193,6 @@ public static class IsoWriter {
                 if ($ownedVm) {
                     if ($ownedVm.State -ne 'Off') { Stop-VM -VM $ownedVm -TurnOff -Force }
                     Remove-VM -VM $ownedVm -Force
-                    . "$PSScriptRoot\..\hyper-v\network-task.ps1"
-                    Unregister-RigNetworkTask $ownedVm.Id
                 }
             }
 

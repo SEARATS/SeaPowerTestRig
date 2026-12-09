@@ -24,17 +24,18 @@ Run these commands from 64-bit Windows PowerShell 5.1 or higher in the rig folde
 
 Use `windows\setup.ps1 -Iso <path to ISO> -PromptForPassword` to choose and confirm the initial password for `tester` in a masked prompt. Setup generates a random password by default. Use a password unique to this VM, since the generated `unattend.iso` contains the initial password for Windows Setup.
 
-1. **Build**: `windows\build-vm.ps1 -Iso <path to ISO>`
+1. **Prepare**: Set the default rig network by running `.\hyper-v\setup-network.ps1` once in an administrator PowerShell window. [Network setup](hyper-v-network.md)
+2. **Build**: `windows\build-vm.ps1 -Iso <path to ISO>`
    - Windows installs by itself, restarts once or twice; 15-45 minutes.
-2. **Wait**: `windows\wait-ready.ps1 -Minutes 60` until it says READY.
-3. **Graphics**: `windows\gpu-setup.ps1`
+3. **Wait**: `windows\wait-ready.ps1 -Minutes 60` until it says READY.
+4. **Graphics**: `windows\gpu-setup.ps1`
    - `windows\gpu-setup.ps1 -CheckOnly` checks whether Hyper-V lists a GPU and can match it to a host driver. It can run before a VM exists.
    - `-Gpu 'NVIDIA'` filters the card by name. If several cards are partitionable, the host's adapter cmdlet must support `-InstancePath` to select one.
    - gives the VM a quarter of the card (`-Share 0.3` for a bit more; stay under 0.35).
    - after **every** graphics driver update on your PC: `windows\gpu-setup.ps1 -DriverOnly`.
-4. **Steam**: `windows\install-guest.ps1` (`-Dev` adds git, Python, .NET 8 for building mods inside).
+5. **Steam**: `windows\install-guest.ps1` (`-Dev` adds git, Python, .NET 8 for building mods inside).
    - The VM desktop gets a **SteamApps** shortcut to Steam's `steamapps` folder.
-5. **Open the VM**: `windows\open-vm.ps1`
+6. **Open the VM**: `windows\open-vm.ps1`
    - If VMConnect asks for a password in an enhanced session, use the **Enhanced Session Mode** toolbar button to switch to Basic Session and see the signed-in `tester` console.
    - Basic Session Mode does not offer Copy-Paste via Ctrl-C and Ctrl-V; click Clipboard -> Type Clipboard Text for paste functionality.
    - To obtain full Ctrl-C and Ctrl-V functionality, change the test user's password to something known via the `windows\change-guest-password.ps1` script, then switch to Enhanced Session Mode and provide the password.
@@ -43,13 +44,11 @@ Use `windows\setup.ps1 -Iso <path to ISO> -PromptForPassword` to choose and conf
    - run `KeelSetup.exe` from Keel's Workshop folder (Keel's [install steps](https://github.com/SEARATS/RatsSeaPowerKeel/blob/main/docs/install.md)).
    - In the game, set the resolution to 1920 × 1080 in Options. In Mod Manager, enable Keel and the mods you want to test, then choose Accept > Restart.
    - new subscriptions must be ticked in the Mod Manager: a line written into `usersettings.ini` by hand is not enough.
-6. **Clean copy**: shut the VM down and run `windows\clean-copy.ps1 -Save -Yes`.
+7. **Clean copy**: shut the VM down and run `windows\clean-copy.ps1 -Save -Yes`.
 
 ## Day to day
 
-On the Default Switch, setup registers a Windows scheduled task for this VM and its network adapter. It checks the gateway every minute and updates the DHCP and DNS exceptions when the address changes. The task works with Hyper-V Manager and keeps running if you move the downloaded scripts. To enroll an existing restricted rig, run `.\windows\network-rules.ps1 -Name RatsTestRig` once from the updated download.
-
-With a standard PowerShell window, the task runs while the enrolling Windows user is signed in, including when the screen is locked. To cover signed-out use, run the same command from an administrator PowerShell window. Look for `SeaPowerTestRig-Network-<VM ID>` in Task Scheduler. Custom switches keep their original rule settings, and `-AllowLan` builds skip enrollment.
+New rigs use the fixed `SeaPowerTestRig` switch. Windows stores its address, default route, and DNS servers inside the guest. Start it directly in Hyper-V Manager or with `Start-VM`. To move an existing Default Switch rig, run `.\hyper-v\migrate-network.ps1 Windows` after the one-time host setup. [Migration and clean baselines](hyper-v-network.md#move-an-existing-rig)
 
 To change the guest's `tester` password, run `windows\change-guest-password.ps1` on the host as the user who built the rig, with the VM running. The script prompts for the new password, updates automatic sign-in if enabled for `tester`, and verifies PowerShell Direct with the new password before replacing the saved credential XML. Use `-Name` and `-Root` for a custom rig. A new baseline saves the matching encrypted credential. Restoring it rolls back the guest password and host credential together. A legacy disk-only save restores only the guest disk and requires the password that was valid when it was saved.
 
@@ -93,7 +92,7 @@ If a disk switch is interrupted, repeat the same operation with `-Yes`. If retir
 | `build-vm.ps1`: "Hyper-V is not on" | see Before you start |
 | Access denied on any Hyper-V command | your user is not in "Hyper-V Administrators" yet (sign out and in after adding), or use an admin window. If not added to the group, run in admin Powershell: `Add-LocalGroupMember -SID S-1-5-32-578 -Member $env:USERNAME`, then sign out and in.|
 | VM sits at "Press any key to boot from CD" | open it (`open-vm.ps1`) and press a key; then wait as normal |
-| Windows reports no Internet or gets a `169.254.x.x` address after the Default Switch changes | Allow a minute for the scheduled check after the gateway becomes available. Run `.\windows\network-rules.ps1 -Name RatsTestRig` on the host for an immediate refresh. If the guest still has an old lease, run `ipconfig /renew` in the guest, check its gateway with `ipconfig /all`, and open the Steam store. |
+| Windows reports no Internet on the fixed rig network | Check `ipconfig /all` inside Windows. Its IPv4 address should match its Hyper-V adapter name, and its gateway should be the rig subnet's `.1` address. Confirm the host can reach the configured DNS servers. [Network setup and migration](hyper-v-network.md) |
 | Game shows a black or blank window | `gpu-setup.ps1 -DriverOnly`; check the card in the VM: `vm-run.ps1 -Command "Get-CimInstance Win32_VideoController \| Select Name, Status"` |
 | VMConnect immediately shows “Video remoting was disconnected” in Enhanced Session | Open `vmconnect.exe localhost RatsTestRig /edit`. Close the small **Connect to RatsTestRig** display-settings dialog with its **X** to open the Basic Session console. Use **Clipboard > Type Clipboard Text** to paste text into the guest. |
 | "GPU readback failed" message box | Set the game resolution to 1920 × 1080 in Options. |

@@ -23,7 +23,7 @@ Options
   -Memory <size>     VM RAM. Default: 12GB. Minimum: 8GB.
   -Disk <size>       Virtual disk capacity. Default: 150GB. Minimum: 100GB.
                      Memory and disk accept GB, MB, or a size in bytes.
-  -Switch <name>     Existing Hyper-V virtual switch. Default: "Default Switch".
+  -Switch <name>     Existing Hyper-V virtual switch. Default: "SeaPowerTestRig" (fixed NAT).
   -Share <fraction>  GPU partition share, from 0 to 1. Default: 0.25.
   -Gpu <name>        Match part of a partitionable host GPU's name.
                       Defaults to the first GPU with a matching host driver.
@@ -64,7 +64,7 @@ $options = @{
     Cores = 6
     Memory = '12GB'
     Disk = '150GB'
-    Switch = 'Default Switch'
+    Switch = 'SeaPowerTestRig'
     Share = 0.25
     Gpu = ''
     Dev = $false

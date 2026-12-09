@@ -32,7 +32,7 @@ Usage (within Powershell)
   From Command Prompt, use powershell.exe -NoProfile -File .\linux\hyper-v\build-vm.ps1 -Help
 
 Modes
-  Build       Creates and starts a Generation 2 VM on the Default Switch with a
+  Build       Creates and starts a Generation 2 VM on the fixed rig NAT with a
               25% GPU partition. Prints the VM settings and paths. Ubuntu installs
               Steam, GE-Proton, GPU support and Keel prerequisites on first boot.
   -DryRun     Checks the ISO, switch, VM name and destination. Prints the planned
@@ -76,7 +76,7 @@ Examples
   .\linux\hyper-v\build-vm.ps1 -ShowInfo -Name UbuntuTest
 
 Host requirements
-  Windows 10 or 11 Pro with Hyper-V and the Default Switch, a partitionable
+  Windows 10 or 11 Pro with Hyper-V and the SeaPowerTestRig switch, a partitionable
   NVIDIA or AMD GPU with matching Windows and WSL driver libraries, and an Ubuntu
   WSL2 distro with xorriso, openssl and openssh-client. Install Windows OpenSSH
   Client for guest access. Run as an administrator or a Hyper-V Administrators
@@ -232,9 +232,10 @@ if ($ShowInfo) {
     return
 }
 
-$switchName = 'Default Switch'
+$switchName = 'SeaPowerTestRig'
+. "$PSScriptRoot\..\..\hyper-v\rig-network.ps1"
+$network = Get-RigNetwork
 $share = 0.25
-$null = Get-VMSwitch -Name $switchName
 if (!$CheckOnly) {
     if (Test-Path -LiteralPath $Root -PathType Leaf) { throw "The build root must be a directory: $Root" }
     if ((Get-VM | Where-Object Name -eq $Name) -or (Test-Path -LiteralPath $dir)) {
@@ -305,15 +306,16 @@ $credential = [pscredential]::new('tester',(ConvertTo-SecureString $password -As
 $credential | Export-Clixml -LiteralPath $paths['Guest credentials']
 $scriptPath = (& wsl.exe -d $WslDistro --exec wslpath -u "$PSScriptRoot\prepare-media.sh").Trim()
 if ($LASTEXITCODE) { throw 'Could not translate media builder path for WSL.' }
-$password | & wsl.exe -d $WslDistro --exec bash $scriptPath $isoPath $dir $folder $selected.Vendor
+$vm = New-VM -Name $Name -Generation 2 -MemoryStartupBytes ($MemoryGiB * 1GB) -Path $Root -NewVHDPath $paths['Build virtual disk'] -NewVHDSizeBytes ($DiskGiB * 1GB) -SwitchName $switchName
+$buildInfo['VMId'] = $vm.Id.ToString()
+$buildInfo | ConvertTo-Json | Set-Content -LiteralPath $paths['Build information'] -Encoding UTF8
+$address = Reserve-RigGuestAddress (Get-VMNetworkAdapter -VM $vm) $network 11
+$password | & wsl.exe -d $WslDistro --exec bash $scriptPath $isoPath $dir $folder $selected.Vendor $address $network.Gateway ($network.DnsServers -join ',')
 $password = $null
 if ($LASTEXITCODE) { throw "Media preparation failed. Inspect $dir before retrying." }
 $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 & icacls.exe $paths['SSH private key'] /inheritance:r /grant:r "*${sid}:(F)" | Out-Null
 if ($LASTEXITCODE) { throw 'Could not restrict the SSH private key to the build user.' }
-$vm = New-VM -Name $Name -Generation 2 -MemoryStartupBytes ($MemoryGiB * 1GB) -Path $Root -NewVHDPath $paths['Build virtual disk'] -NewVHDSizeBytes ($DiskGiB * 1GB) -SwitchName $switchName
-$buildInfo['VMId'] = $vm.Id.ToString()
-$buildInfo | ConvertTo-Json | Set-Content -LiteralPath $paths['Build information'] -Encoding UTF8
 Set-VM -VM $vm -ProcessorCount $Cores -StaticMemory -AutomaticCheckpointsEnabled $false -CheckpointType Disabled -AutomaticStartAction Nothing -AutomaticStopAction ShutDown -GuestControlledCacheTypes $true -LowMemoryMappedIoSpace 1GB -HighMemoryMappedIoSpace 32GB
 $dvd = Add-VMDvdDrive -VM $vm -Path $paths['Generated installer ISO'] -Passthru
 $disk = Get-VMHardDiskDrive -VM $vm
