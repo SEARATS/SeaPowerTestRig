@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## v1.0.1 - 2026-12-08
 
-- Restricted Windows and Ubuntu Hyper-V rigs automatically refresh DHCP, DNS, and Ubuntu host SSH rules when the Default Switch gateway changes. Existing rigs can enroll without a rebuild. [Windows instructions](docs/windows.md#day-to-day) · [Ubuntu instructions](docs/linux-vm.md)
+- Restricted Windows and Ubuntu Hyper-V rigs now refresh their DHCP and DNS rules when the Default Switch gateway changes. Ubuntu also refreshes its host SSH rule. Existing rigs can enroll without a rebuild. [Windows instructions](docs/windows.md#day-to-day) · [Ubuntu instructions](docs/linux-vm.md#day-to-day)
 - The Ubuntu SSH helper checks the Default Switch DHCP lease against the VM adapter's MAC address when Windows retains several neighbor entries. This also helps the Steam readiness check and audio launcher connect to the current guest.
+
+[Tested configurations and results for v1.0.1](tests/results/v1.0.1.md)
 
 ## v1.0.0 - 2026-12-08
 
