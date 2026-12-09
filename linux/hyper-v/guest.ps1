@@ -9,7 +9,10 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $nic = Get-VMNetworkAdapter -VMName $Name
-$ip = $nic.IPAddresses | Where-Object { $_ -match '^\d+\.' } | Select-Object -First 1
+if ($nic.SwitchName -eq 'SeaPowerTestRig') {
+    if ($nic.Name -notmatch '^SeaPowerTestRig (172\.(?:1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3})$') { throw "Missing reserved rig IPv4 address for $Name." }
+    $ip = [ipaddress]::Parse($Matches[1]).IPAddressToString
+} else { $ip = $nic.IPAddresses | Where-Object { $_ -match '^\d+\.' } | Select-Object -First 1 }
 if (!$ip) {
     $mac = $nic.MacAddress -replace '(..)(?!$)','$1-'
     $neighbors = @(Get-NetNeighbor -InterfaceAlias "vEthernet ($($nic.SwitchName))" -AddressFamily IPv4 |

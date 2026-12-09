@@ -1,4 +1,4 @@
-# Runs on the host. The scheduled task receives a copy of this script and two fixed GUIDs.
+# Apply the selected rig's network policy during provisioning or an explicit migration.
 param(
     [Parameter(Mandatory)][guid]$VMId,
     [Parameter(Mandatory)][guid]$AdapterId,
@@ -7,7 +7,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-# Serialize an explicit setup and a scheduled refresh, including across host sessions.
+# Serialize configuration, including with an in-flight legacy v1.0.1 task.
 $lock = [Threading.Mutex]::new($false, "Global\SeaPowerTestRig-Network-$VMId")
 $acquired = $false
 try {
@@ -22,14 +22,19 @@ try {
         return
     }
     $gateway = '172.16.0.0/12' # Original DNS and DHCP exception for custom switches.
-    if ($nic.SwitchName -eq 'Default Switch') {
+    $fixed = $null
+    if ($nic.SwitchName -eq 'SeaPowerTestRig') {
+        . "$PSScriptRoot\rig-network.ps1"
+        $fixed = Get-RigNetwork
+        $gateway = $fixed.Gateway
+    } elseif ($nic.SwitchName -eq 'Default Switch') {
         $addresses = @(Get-NetIPAddress -InterfaceAlias "vEthernet ($($nic.SwitchName))" -AddressFamily IPv4 |
             Where-Object { $_.AddressState -eq 'Preferred' -and $_.IPAddress -notlike '169.254.*' })
         if ($addresses.Count -ne 1) { throw 'Could not identify one preferred Default Switch gateway. Retry after the switch is ready.' }
         $gateway = $addresses[0].IPAddress
     } elseif (!$Configure) { return }
     elseif (!$nic.SwitchName) { throw 'Connect the rig adapter to its switch before configuring rules.' }
-    elseif ($AllowHostSsh) { throw 'Host SSH requires the IPv4 gateway of the Default Switch.' }
+    elseif ($AllowHostSsh) { throw 'Host SSH requires the dedicated rig switch or the legacy Default Switch.' }
 
     $rules = @(Get-VMNetworkAdapterExtendedAcl -VMNetworkAdapter $nic)
     $add = @()
@@ -44,7 +49,7 @@ try {
             if ($rule -and $rule.Action -eq 'Deny' -and $rule.RemoteIPAddress -eq $entry.Value -and
                 $rule.LocalIPAddress -eq 'ANY' -and $rule.Protocol -eq 'ANY' -and $rule.IsolationID -eq 0 -and
                 $rule.LocalPort -eq 'ANY' -and $rule.RemotePort -eq 'ANY' -and !$rule.Stateful) { continue }
-            # A cleared or customized policy is outside the scheduled worker's scope.
+            # A repair leaves a cleared or customized isolation policy alone.
             if (!$Configure) { return }
             if ($rule) { throw "ACL weight $($entry.Key) ($direction) is in use by another rule." }
             $add += @{ Action='Deny'; Direction=$direction; RemoteIPAddress=$entry.Value; Weight=$entry.Key }
@@ -60,9 +65,19 @@ try {
     if ($AllowHostSsh -or $Configure) {
         $exceptions += @{ Weight=110; Direction='Inbound'; Protocol='TCP'; LocalPort='22'; Stateful=$true }
     }
+    if ($fixed -and $fixed.DnsServers.Count -gt 1) {
+        $exceptions += @{ Weight=104; Direction='Outbound'; Protocol='UDP'; RemotePort='53'; Stateful=$true }
+        $exceptions += @{ Weight=105; Direction='Outbound'; Protocol='TCP'; RemotePort='53'; Stateful=$true }
+    }
     foreach ($spec in $exceptions) {
         $rule = $rules | Where-Object { $_.Weight -eq $spec.Weight -and $_.Direction -eq $spec.Direction }
         $want = $spec.Weight -ne 110 -or $AllowHostSsh
+        $remote = $gateway
+        if ($fixed) {
+            if ($spec.Weight -in 100,101) { $remote = $fixed.DnsServers[0] }
+            if ($spec.Weight -in 104,105) { $remote = $fixed.DnsServers[1] }
+            if ($spec.Weight -in 102,103) { $want = $false } # Static guests have no DHCP server.
+        }
         if ($rule) {
             $localPort = if ($spec.LocalPort) { $spec.LocalPort } else { 'ANY' }
             $remotePort = if ($spec.RemotePort) { $spec.RemotePort } else { 'ANY' }
@@ -76,11 +91,11 @@ try {
                 if (!$want) { continue }
                 throw "ACL weight $($spec.Weight) ($($spec.Direction)) is in use by another rule."
             }
-            if ($want -and ($rule.RemoteIPAddress -replace '/32$','') -eq $gateway) { continue }
+            if ($want -and ($rule.RemoteIPAddress -replace '/32$','') -eq $remote) { continue }
             $remove += $rule
         }
         if ($want) {
-            $add += $spec + @{ Action='Allow'; RemoteIPAddress=$gateway }
+            $add += $spec + @{ Action='Allow'; RemoteIPAddress=$remote }
         }
     }
     # Hyper-V keys ACLs by direction and weight. Revoke stale access before granting the new gateway.

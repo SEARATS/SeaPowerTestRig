@@ -11,6 +11,15 @@ autoinstall:
   locale: en_US.UTF-8
   keyboard: {layout: us}
   source: {id: ubuntu-desktop-minimal}
+  network:
+    version: 2
+    ethernets:
+      rig:
+        match: {name: "e*"}
+        dhcp4: false
+        addresses: ["@@ADDRESS@@/24"]
+        routes: [{to: default, via: "@@GATEWAY@@"}]
+        nameservers: {addresses: [@@DNS@@]}
   identity:
     hostname: rats-linux
     username: tester

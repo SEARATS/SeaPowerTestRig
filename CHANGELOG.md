@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.2 - 2026-12-09
+
+- Windows and Ubuntu Hyper-V rigs now use a dedicated internal switch, Windows NAT, and persistent guest addresses. Setup tries `172.26.200.0/24` first and checks host routes for conflicts. Both guests can start directly from Hyper-V Manager without a launcher or scheduled network refresh. [Network setup and migration](docs/hyper-v-network.md)
+- Existing Default Switch rigs can migrate without a rebuild. Migration removes each rig's v1.0.1 scheduled task, which could open a terminal window every minute. Ubuntu SSH uses the guest's reserved address.
+
+[Tested configurations and results for v1.0.2](tests/results/v1.0.2.md)
+
 ## v1.0.1 - 2026-12-08
 
 - Restricted Windows and Ubuntu Hyper-V rigs now refresh their DHCP and DNS rules when the Default Switch gateway changes. Ubuntu also refreshes its host SSH rule. Existing rigs can enroll without a rebuild. [Windows instructions](docs/windows.md#day-to-day) · [Ubuntu instructions](docs/linux-vm.md#day-to-day)

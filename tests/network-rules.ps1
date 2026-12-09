@@ -4,12 +4,29 @@ $name = 'RigNetworkTest-' + [guid]::NewGuid().ToString('N')
 $worker = Join-Path $PSScriptRoot '..\hyper-v\sync-network-rules.ps1'
 $setup = Join-Path $PSScriptRoot '..\windows\network-rules.ps1'
 . "$PSScriptRoot\..\hyper-v\network-task.ps1"
+. "$PSScriptRoot\..\hyper-v\rig-network.ps1"
+$fixed = Get-RigNetwork
+& {
+    function Get-NetIPAddress($InterfaceAlias,$AddressFamily,$PolicyStore) {
+        if ($PolicyStore -eq 'ActiveStore') { [pscustomobject]@{ IPAddress=$fixed.Gateway; PrefixLength=24 } }
+    }
+    try { Get-RigNetwork; throw 'Accepted a gateway that would disappear on reboot.' }
+    catch { if ($_ -notmatch 'gateway missing from PersistentStore') { throw } }
+}
+foreach ($overlap in '172.26.200.0/24','172.26.0.0/16','172.26.200.42/32') {
+    if (!(Test-RigPrefixOverlap '172.26.200.0/24' $overlap)) { throw "Missed an overlapping route: $overlap" }
+}
+if (Test-RigPrefixOverlap '172.30.200.0/24' '172.30.96.0/20') { throw 'Rejected a disjoint range.' }
+function Register-ScheduledTask { throw 'Rig networking tried to create a scheduled task.' }
 $vm = New-VM -Name $name -Generation 2 -NoVHD -SwitchName 'Default Switch'
 try {
     $nic = Get-VMNetworkAdapter -VM $vm
     $target = @{ VMId=$vm.Id; AdapterId=[guid]($nic.Id.Split('\')[-1]) }
     $current = '192.0.2.1'
-    function Get-NetIPAddress { [pscustomobject]@{ AddressState='Preferred'; IPAddress=$current } }
+    function Get-NetIPAddress($InterfaceAlias,$AddressFamily,$PolicyStore) {
+        if ($InterfaceAlias -eq 'vEthernet (Default Switch)') { [pscustomobject]@{ AddressState='Preferred'; IPAddress=$current } }
+        else { NetTCPIP\Get-NetIPAddress @PSBoundParameters }
+    }
     function Get-Rules { Get-VMNetworkAdapterExtendedAcl -VMNetworkAdapter $nic }
     function Assert-Policy([int]$Count) {
         $rules = @(Get-Rules)
@@ -72,11 +89,46 @@ try {
     Connect-VMNetworkAdapter -VMNetworkAdapter $nic -SwitchName 'Default Switch'
     & $setup -Name $name | Out-Null
     $taskName = "SeaPowerTestRig-Network-$($vm.Id)"
-    $task = Get-ScheduledTask -TaskName $taskName
-    if ($task.Triggers.Repetition.Interval -ne 'PT1M') { throw 'Missing one-minute refresh schedule.' }
-    & $setup -Name $name -DisableAutoRefresh
-    if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) { throw 'Disable left the task registered.' }
-    'PASS Windows and Ubuntu rules, gateway change, idempotence, retry, custom ACLs, adapter scope, and enrollment.'
+    $address = Reserve-RigGuestAddress $nic $fixed 20
+    if ((Reserve-RigGuestAddress $nic $fixed 20) -ne $address) { throw 'Retry changed the guest address.' }
+    # Interrupt the one-time migration after guest configuration, then resume on the legacy switch.
+    $scratch = Join-Path ([IO.Path]::GetTempPath()) $name
+    $build = [IO.Directory]::CreateDirectory((Join-Path $scratch $name)).FullName
+    $migrate = Join-Path $PSScriptRoot '..\hyper-v\migrate-network.ps1'
+    try {
+        & {
+            function Import-Clixml { [pscredential]::new('tester',[securestring]::new()) }
+            function Start-VM {}
+            function Invoke-Command {}
+            function Connect-VMNetworkAdapter { throw 'Simulated interruption before reconnecting the adapter.' }
+            try { & $migrate Windows -Name $name -Root $scratch; throw 'Expected interrupted migration.' }
+            catch { if ($_ -notmatch 'Simulated interruption before reconnecting') { throw } }
+        }
+        # The disposable VM has no boot disk or usable guest credential.
+        & $migrate Windows -Name $name -Root $scratch | Out-Null
+        $nic = Get-VMNetworkAdapter -VM $vm
+        if ($nic.SwitchName -ne 'SeaPowerTestRig' -or $nic.Name -ne "SeaPowerTestRig $address" -or
+            (Get-VM -Id $vm.Id).State -ne 'Off' -or (Test-Path -LiteralPath (Join-Path $build 'network-migration.json'))) {
+            throw 'Migration retry did not finish the recorded move.'
+        }
+    } finally {
+        [IO.File]::Delete((Join-Path $build 'network-migration.json'))
+        [IO.Directory]::Delete($build)
+        [IO.Directory]::Delete($scratch)
+    }
+    foreach ($ssh in $true,$false) {
+        & $setup -Name $name -AllowHostSsh:$ssh | Out-Null
+        $rules = @(Get-Rules)
+        if (@($rules | Where-Object Action -eq 'Deny').Count -ne 14) { throw 'Lost private-network isolation.' }
+        if ($rules | Where-Object Weight -in 102,103) { throw 'Left obsolete DHCP exceptions.' }
+        $dns = @($rules | Where-Object { $_.Action -eq 'Allow' -and $_.Direction -eq 'Outbound' })
+        if ($dns.Count -ne (2 * $fixed.DnsServers.Count) -or
+            ($dns | Where-Object { $_.RemoteIPAddress -notin $fixed.DnsServers -or $_.RemotePort -ne 53 })) { throw 'Incorrect DNS exceptions.' }
+        $inbound = @($rules | Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' })
+        if ($inbound.Count -ne [int]$ssh -or ($inbound | Where-Object { $_.RemoteIPAddress -ne $fixed.Gateway -or $_.LocalPort -ne 22 })) { throw 'Incorrect host SSH policy.' }
+        if (Get-ScheduledTask -TaskPath '\' -TaskName $taskName -ErrorAction SilentlyContinue) { throw 'Found a recurring rig task.' }
+    }
+    'PASS fixed guest addressing, DNS, host-only SSH, private isolation, task-free configuration, and legacy repair.'
 } finally {
     Unregister-RigNetworkTask $vm.Id
     Remove-VM -VM $vm -Force

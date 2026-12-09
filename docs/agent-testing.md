@@ -20,6 +20,8 @@ Each mod's repo supplies its build steps, offline checks, and expected log lines
 
 Run the host commands from the repository root in Windows PowerShell. Substitute the path to each OS installer for the example ISO path.
 
+Before building either guest, run `.\hyper-v\setup-network.ps1` once in administrator PowerShell. Both guests share the fixed gateway. [Hyper-V network setup](hyper-v-network.md)
+
 | Step | Windows guest | Ubuntu guest |
 |---|---|---|
 | Build on the host | `powershell.exe -ExecutionPolicy Bypass -File .\windows\setup.ps1 -Iso 'C:\ISO\Win11.iso'`. For optional Git, Python, and .NET 8 tools, run `.\windows\install-guest.ps1 -Dev`. [Windows VM guide](windows.md) | Prepare WSL2 as described in the guide, then run `.\linux\hyper-v\build-vm.ps1 -Iso 'C:\ISO\ubuntu-26.04.1-desktop-amd64.iso' -WaitForSteam`. [Ubuntu VM guide](linux-vm.md) |
